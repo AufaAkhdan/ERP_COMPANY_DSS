@@ -1,0 +1,442 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Activity,
+  Boxes,
+  Calculator,
+  ChevronDown,
+  Database,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Shield,
+  SlidersHorizontal,
+  UserCog,
+  X,
+} from 'lucide-react';
+import type { AuthUser } from '@/lib/types';
+import { ThemeToggle } from './ThemeToggle';
+
+interface TopNavProps {
+  user: AuthUser;
+  dbOk: boolean;
+  dbName: string;
+  kurs: number;
+  altCount: number;
+  critCount: number;
+}
+
+const NAV_ITEMS = [
+  { href: '/', label: 'Ringkasan', icon: LayoutDashboard },
+  { href: '/alternatif', label: 'Alternatif', icon: Boxes },
+  { href: '/kriteria', label: 'Kriteria', icon: SlidersHorizontal },
+  { href: '/perhitungan', label: 'Perhitungan', icon: Calculator },
+  { href: '/sensitivitas', label: 'Sensitivitas', icon: Activity },
+];
+
+export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNavProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [dbOpen, setDbOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const dbMenuRef = useRef<HTMLDivElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const isManager = user.role === 'super_admin' || user.role === 'admin';
+  const inAdmin = pathname.startsWith('/admin');
+  const initials = user.fullName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDbOpen(false);
+        setUserOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (dbMenuRef.current && !dbMenuRef.current.contains(target)) {
+        setDbOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      const res = await fetch('/api/auth/logout', { method: 'POST' });
+      const data = (await res.json()) as { redirectTo?: string };
+      router.push(data.redirectTo || '/login');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  return (
+    <header className="app-nav">
+      <div className="app-nav-inner">
+        {/* Brand */}
+        <Link href="/" className="brand-btn" aria-label="Beranda ERP·SMART">
+          <span className="brand-mark">
+            <svg
+              className="w-4 h-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="7" height="7" rx="1.5" />
+              <rect x="14" y="4" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <path d="M14 17.5h7M17.5 14v7" />
+            </svg>
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="brand-name">ERP·SMART</span>
+            <span className="text-xs font-medium text-muted mt-0.5">
+              Evaluasi Multi-Kriteria
+            </span>
+          </span>
+        </Link>
+
+        {/* Primary Pill Nav */}
+        <nav className="nav-pill-track hidden xl:flex" aria-label="Navigasi utama">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-link ${active ? 'is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Compact Nav for lg..xl */}
+        <nav className="nav-pill-track hidden lg:flex xl:hidden" aria-label="Navigasi utama">
+          {NAV_ITEMS.map((item) => {
+            const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-link ${active ? 'is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right Actions */}
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+
+          <div className="hidden lg:flex items-center gap-2">
+            {/* Database & Export Popover */}
+            <div className="relative" ref={dbMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDbOpen((prev) => !prev);
+                  setUserOpen(false);
+                }}
+                className="btn btn--quiet btn--sm"
+                aria-expanded={dbOpen}
+              >
+                <Database
+                  className={`w-3.5 h-3.5 ${dbOk ? 'text-accent' : 'text-error'}`}
+                  aria-hidden="true"
+                />
+                <span>{dbOk ? 'MySQL' : 'MySQL off'}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+              </button>
+
+              {dbOpen ? (
+                <div className="nav-popover stack-sm" style={{ width: 320 }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink">
+                      <Database className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                      Status Basis Data Lokal
+                    </span>
+                    <span className={`tag ${dbOk ? 'tag--emerald' : 'tag--danger'}`}>
+                      {dbOk ? 'Terhubung' : 'Terputus'}
+                    </span>
+                  </div>
+
+                  <div className="pane-subtle p-sm grid grid-cols-3 gap-2 text-center text-xs">
+                    <div>
+                      <span className="block text-muted text-[11px]">Alternatif</span>
+                      <strong className="num text-ink">{altCount} ERP</strong>
+                    </div>
+                    <div>
+                      <span className="block text-muted text-[11px]">Kriteria</span>
+                      <strong className="num text-ink">{critCount}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-muted text-[11px]">Kurs USD</span>
+                      <strong className="num text-ink">Rp {kurs.toLocaleString('id-ID')}</strong>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-muted">
+                    Skema aktif: <code className="code-badge">{dbName}</code> (XAMPP port 3306)
+                  </p>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <a
+                      href="/api/export?format=xlsx"
+                      onClick={() => setDbOpen(false)}
+                      className="btn btn--primary btn--sm flex-1"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" /> Unduh Excel
+                    </a>
+                    <a
+                      href="/api/export?format=csv"
+                      onClick={() => setDbOpen(false)}
+                      className="btn btn--quiet btn--sm"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" /> CSV
+                    </a>
+                    {isManager ? (
+                      <a
+                        href="http://localhost/phpmyadmin"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--quiet btn--sm"
+                        title="Buka phpMyAdmin"
+                      >
+                        phpMyAdmin <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Admin Panel Shortcut */}
+            {isManager ? (
+              <Link
+                href="/admin"
+                className={`btn btn--sm ${inAdmin ? 'btn--primary' : 'btn--quiet'}`}
+              >
+                <Shield className={`w-3.5 h-3.5 ${inAdmin ? '' : 'text-accent'}`} aria-hidden="true" />
+                <span>Admin</span>
+              </Link>
+            ) : null}
+
+            {/* Account Dropdown */}
+            <div className="relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserOpen((prev) => !prev);
+                  setDbOpen(false);
+                }}
+                className="btn btn--quiet btn--sm"
+                style={{ paddingLeft: 6 }}
+                aria-expanded={userOpen}
+                aria-label="Menu akun pengguna"
+              >
+                <span
+                  className="inline-flex items-center justify-center rounded-md text-xs font-medium"
+                  style={{
+                    width: 24,
+                    height: 24,
+                    background: 'var(--color-accent-soft)',
+                    color: 'var(--color-accent-text)',
+                  }}
+                >
+                  {initials || 'U'}
+                </span>
+                <span className="max-w-[116px] truncate">{user.fullName.split(' ')[0]}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+              </button>
+
+              {userOpen ? (
+                <div className="nav-popover stack-sm" style={{ width: 260 }}>
+                  <div className="pb-2.5 hairline-b stack-3xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm text-ink truncate">{user.fullName}</strong>
+                      <span
+                        className={`tag ${
+                          user.role === 'super_admin'
+                            ? 'tag--emerald'
+                            : user.role === 'admin'
+                              ? 'tag--blue'
+                              : ''
+                        }`}
+                      >
+                        {user.roleName}
+                      </span>
+                    </div>
+                    <span className="text-xs text-muted num truncate">{user.email}</span>
+                  </div>
+
+                  <div className="stack-2xs">
+                    <Link
+                      href="/akun"
+                      onClick={() => setUserOpen(false)}
+                      className="admin-rail-item"
+                      style={{ minHeight: 38 }}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <UserCog className="w-4 h-4 text-muted" aria-hidden="true" />
+                        Pengaturan Profil & Sesi
+                      </span>
+                    </Link>
+                    {isManager ? (
+                      <Link
+                        href="/admin"
+                        onClick={() => setUserOpen(false)}
+                        className="admin-rail-item"
+                        style={{ minHeight: 38 }}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Shield className="w-4 h-4 text-amber" aria-hidden="true" />
+                          Buka Panel Admin
+                        </span>
+                      </Link>
+                    ) : null}
+                  </div>
+
+                  <div className="hairline-t pt-2">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className="btn btn--danger btn--sm w-full"
+                    >
+                      <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                      {loggingOut ? 'Keluar...' : 'Keluar akun'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Mobile Controls */}
+          <div className="flex lg:hidden items-center gap-2">
+            <Link
+              href="/akun"
+              aria-label="Buka profil akun"
+              className="icon-btn icon-btn--sm text-xs font-medium text-accent"
+            >
+              {initials || 'U'}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label="Buka menu navigasi"
+              aria-expanded={mobileOpen}
+              className="icon-btn icon-btn--sm"
+            >
+              {mobileOpen ? (
+                <X className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Menu className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Drawer Navigation */}
+      {mobileOpen ? (
+        <nav
+          aria-label="Navigasi seluler"
+          className="lg:hidden p-md hairline-t stack-xs"
+          style={{ background: 'var(--color-paper-2)' }}
+        >
+          <div className="pane-subtle p-sm mb-1 flex items-center justify-between gap-2 text-xs">
+            <span className={`tag ${dbOk ? 'tag--emerald' : ''}`}>
+              <Database className="w-3 h-3" aria-hidden="true" />
+              {dbOk ? `MySQL terhubung (${dbName})` : `MySQL terputus (${dbName})`}
+            </span>
+            <span className="num text-muted">
+              {altCount} ERP, Rp {kurs.toLocaleString('id-ID')}
+            </span>
+          </div>
+
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`admin-rail-item ${active ? 'is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+
+          <div className="hairline-t pt-3 mt-1 flex flex-wrap gap-2">
+            {isManager ? (
+              <Link
+                href="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="btn btn--apricot btn--touch flex-1"
+              >
+                <Shield className="w-4 h-4" aria-hidden="true" />
+                Panel Admin
+              </Link>
+            ) : null}
+            <a href="/api/export?format=xlsx" className="btn btn--quiet btn--touch flex-1">
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Unduh Excel
+            </a>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="btn btn--danger btn--touch w-full"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              {loggingOut ? 'Keluar...' : 'Keluar akun'}
+            </button>
+          </div>
+        </nav>
+      ) : null}
+    </header>
+  );
+}
