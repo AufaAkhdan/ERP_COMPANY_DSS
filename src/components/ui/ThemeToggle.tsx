@@ -33,6 +33,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggleTheme}
       className="icon-btn icon-btn--sm"
+      aria-pressed={mounted ? theme === 'dark' : false}
       aria-label={mounted && theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       title={mounted && theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
     >
