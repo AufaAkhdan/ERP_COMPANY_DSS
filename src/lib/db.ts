@@ -218,6 +218,7 @@ async function initializeDatabase(): Promise<void> {
       \`full_name\` VARCHAR(120) NOT NULL,
       \`username\` VARCHAR(64) NOT NULL UNIQUE,
       \`email\` VARCHAR(160) NOT NULL UNIQUE,
+      \`avatar_url\` VARCHAR(255) NULL DEFAULT NULL,
       \`password_hash\` VARCHAR(255) NOT NULL,
       \`is_active\` TINYINT(1) NOT NULL DEFAULT 1,
       \`failed_login_count\` INT NOT NULL DEFAULT 0,
@@ -398,6 +399,9 @@ async function initializeDatabase(): Promise<void> {
   }
   if (!(await columnExists(pool, cfg.database, 'activity_logs', 'actor_name'))) {
     await pool.execute(`ALTER TABLE \`activity_logs\` ADD COLUMN \`actor_name\` VARCHAR(120) NOT NULL DEFAULT 'Sistem' AFTER \`user_id\``);
+  }
+  if (!(await columnExists(pool, cfg.database, 'users', 'avatar_url'))) {
+    await pool.execute(`ALTER TABLE \`users\` ADD COLUMN \`avatar_url\` VARCHAR(255) NULL DEFAULT NULL AFTER \`email\``);
   }
 
   // 4. Seed & merge roles (Super Admin + Admin -> Admin)
@@ -595,8 +599,8 @@ async function initializeDatabase(): Promise<void> {
       if (!roleId) continue;
       const pwHash = await hashPassword(u.password);
       await pool.execute(
-        `INSERT IGNORE INTO \`users\` (\`role_id\`, \`full_name\`, \`username\`, \`email\`, \`password_hash\`, \`is_active\`) VALUES (?, ?, ?, ?, ?, 1)`,
-        [roleId, u.fullName, u.username, u.email, pwHash],
+        `INSERT IGNORE INTO \`users\` (\`role_id\`, \`full_name\`, \`username\`, \`email\`, \`avatar_url\`, \`password_hash\`, \`is_active\`) VALUES (?, ?, ?, ?, ?, ?, 1)`,
+        [roleId, u.fullName, u.username, u.email, u.avatarUrl, pwHash],
       );
     }
   }

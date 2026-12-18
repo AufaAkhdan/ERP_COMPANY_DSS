@@ -55,13 +55,13 @@ export async function POST(request: NextRequest) {
 
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT u.\`id\`, u.\`role_id\`, r.\`slug\` AS role_slug, r.\`name\` AS role_name,
-            u.\`full_name\`, u.\`username\`, u.\`email\`, u.\`password_hash\`,
+            u.\`full_name\`, u.\`username\`, u.\`email\`, u.\`avatar_url\`, u.\`password_hash\`,
             u.\`is_active\`, u.\`failed_login_count\`, u.\`locked_until\`
      FROM \`users\` u
      INNER JOIN \`roles\` r ON r.\`id\` = u.\`role_id\`
-     WHERE LOWER(u.\`username\`) = ? OR LOWER(u.\`email\`) = ?
+     WHERE LOWER(u.\`username\`) = ? OR LOWER(u.\`email\`) = ? OR LOWER(u.\`full_name\`) = ?
      LIMIT 1`,
-    [identifier, identifier],
+    [identifier, identifier, identifier],
   );
 
   const userRow = rows[0];
@@ -149,6 +149,7 @@ export async function POST(request: NextRequest) {
       fullName: String(userRow.full_name),
       username: String(userRow.username),
       email: String(userRow.email),
+      avatarUrl: userRow.avatar_url ? String(userRow.avatar_url) : null,
     },
   });
   attachSessionCookie(response, rawToken, expiresAt);

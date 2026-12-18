@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `full_name` VARCHAR(120) NOT NULL,
   `username` VARCHAR(64) NOT NULL UNIQUE,
   `email` VARCHAR(160) NOT NULL UNIQUE,
+  `avatar_url` VARCHAR(255) NULL DEFAULT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `failed_login_count` INT NOT NULL DEFAULT 0,

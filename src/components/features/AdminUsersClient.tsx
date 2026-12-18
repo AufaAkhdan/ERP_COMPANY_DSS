@@ -187,7 +187,30 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
         {filtered.map((u) => (
           <article key={u.id} className="pane-slate p-md stack-xs text-xs">
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-sm text-ink">{u.fullName}</strong>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="inline-flex items-center justify-center rounded-lg overflow-hidden text-xs font-medium shrink-0 num"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    background: 'var(--color-accent-soft)',
+                    color: 'var(--color-accent-text)',
+                  }}
+                >
+                  {u.avatarUrl ? (
+                    <img
+                      src={u.avatarUrl}
+                      alt={u.fullName}
+                      width={34}
+                      height={34}
+                      className="avatar-img"
+                    />
+                  ) : (
+                    getInitials(u.fullName) || 'U'
+                  )}
+                </span>
+                <strong className="text-sm text-ink truncate">{u.fullName}</strong>
+              </div>
               <span className={`tag ${u.role === 'admin' ? 'tag--emerald' : ''}`}>
                 {u.roleName}
               </span>
@@ -244,7 +267,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                 <td>
                   <div className="flex items-center gap-3">
                     <span
-                      className="inline-flex items-center justify-center rounded-lg text-xs font-medium shrink-0 num"
+                      className="inline-flex items-center justify-center rounded-lg overflow-hidden text-xs font-medium shrink-0 num"
                       style={{
                         width: 34,
                         height: 34,
@@ -252,7 +275,17 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                         color: 'var(--color-accent-text)',
                       }}
                     >
-                      {getInitials(u.fullName) || 'U'}
+                      {u.avatarUrl ? (
+                        <img
+                          src={u.avatarUrl}
+                          alt={u.fullName}
+                          width={34}
+                          height={34}
+                          className="avatar-img"
+                        />
+                      ) : (
+                        getInitials(u.fullName) || 'U'
+                      )}
                     </span>
                     <div>
                       <div className="font-medium text-ink">{u.fullName}</div>

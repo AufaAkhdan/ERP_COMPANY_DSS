@@ -207,7 +207,7 @@ export function LoginFormView({
       <form className="auth-form" onSubmit={onSubmit} noValidate>
         <div className="auth-field">
           <label htmlFor="login-identifier" className="field-label" style={{ margin: 0 }}>
-            {isAdmin ? 'Email atau username pengelola' : 'Email atau username'}{' '}
+            {isAdmin ? 'Nama, email, atau username admin' : 'Email atau username'}{' '}
             <span className="auth-req">(wajib)</span>
           </label>
           <div className="auth-inp-box">
@@ -228,7 +228,7 @@ export function LoginFormView({
               value={identifier}
               onBlur={() => setTouched((prev) => ({ ...prev, id: true }))}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={isAdmin ? 'admin@spk-erp.local' : 'manajer.pabrik'}
+              placeholder={isAdmin ? 'Aufa Akhdan' : 'manajer.pabrik'}
               className="auth-inp auth-inp--icon"
             />
           </div>
@@ -321,10 +321,10 @@ export function LoginFormView({
             <button
               type="button"
               disabled={submitting}
-              onClick={() => { setIdentifier('admin.erp'); setPassword('AdminErp#2026'); }}
-              className={`auth-pill-key ${identifier === 'admin.erp' ? 'auth-pill-key--done' : ''}`}
+              onClick={() => { setIdentifier('Aufa Akhdan'); setPassword('12345678'); }}
+              className={`auth-pill-key ${identifier === 'Aufa Akhdan' ? 'auth-pill-key--done' : ''}`}
             >
-              admin.erp
+              Aufa Akhdan
             </button>
           </div>
         )}

@@ -12,6 +12,7 @@ export interface SeedUser {
   username: string;
   email: string;
   password: string;
+  avatarUrl: string | null;
 }
 
 export interface SeedCriterion {
@@ -69,9 +70,10 @@ export const SEED_USERS: SeedUser[] = [
   {
     role: 'admin',
     fullName: 'Aufa Akhdan',
-    username: 'admin.erp',
+    username: 'admin',
     email: 'admin@spk-erp.local',
-    password: 'AdminErp#2026',
+    password: '12345678',
+    avatarUrl: '/avatars/aufa-akhdan.jpg',
   },
   {
     role: 'user',
@@ -79,6 +81,7 @@ export const SEED_USERS: SeedUser[] = [
     username: 'manajer.pabrik',
     email: 'user@spk-erp.local',
     password: 'Manufaktur2026',
+    avatarUrl: null,
   },
 ];
 

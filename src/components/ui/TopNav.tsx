@@ -378,7 +378,7 @@ export function TopNav({
                 aria-label="Menu akun pengguna"
               >
                 <span
-                  className="inline-flex items-center justify-center rounded-md text-xs font-medium"
+                  className="inline-flex items-center justify-center rounded-md overflow-hidden text-xs font-medium shrink-0"
                   style={{
                     width: 24,
                     height: 24,
@@ -386,7 +386,17 @@ export function TopNav({
                     color: 'var(--color-accent-text)',
                   }}
                 >
-                  {initials || 'U'}
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      width={24}
+                      height={24}
+                      className="avatar-img"
+                    />
+                  ) : (
+                    initials || 'U'
+                  )}
                 </span>
                 <span className="hidden xl:inline max-w-[92px] truncate">
                   {user.fullName.split(' ')[0]}
@@ -396,14 +406,37 @@ export function TopNav({
 
               {userOpen ? (
                 <div className="nav-popover stack-sm" style={{ width: 260 }}>
-                  <div className="pb-2.5 hairline-b stack-3xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-sm text-ink truncate">{user.fullName}</strong>
-                      <span className={`tag ${user.role === 'admin' ? 'tag--emerald' : ''}`}>
-                        {user.roleName}
-                      </span>
+                  <div className="pb-2.5 hairline-b flex items-center gap-2.5">
+                    <span
+                      className="inline-flex items-center justify-center rounded-lg overflow-hidden text-xs font-medium shrink-0"
+                      style={{
+                        width: 38,
+                        height: 38,
+                        background: 'var(--color-accent-soft)',
+                        color: 'var(--color-accent-text)',
+                      }}
+                    >
+                      {user.avatarUrl ? (
+                        <img
+                          src={user.avatarUrl}
+                          alt={user.fullName}
+                          width={38}
+                          height={38}
+                          className="avatar-img"
+                        />
+                      ) : (
+                        initials || 'U'
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1 stack-3xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-ink truncate">{user.fullName}</strong>
+                        <span className={`tag ${user.role === 'admin' ? 'tag--emerald' : ''}`}>
+                          {user.roleName}
+                        </span>
+                      </div>
+                      <span className="text-xs text-muted num truncate">{user.email}</span>
                     </div>
-                    <span className="text-xs text-muted num truncate">{user.email}</span>
                   </div>
 
                   <div className="stack-2xs">
@@ -454,9 +487,19 @@ export function TopNav({
             <Link
               href="/akun"
               aria-label="Buka profil akun"
-              className="icon-btn icon-btn--sm text-xs font-medium text-accent"
+              className="icon-btn icon-btn--sm overflow-hidden text-xs font-medium text-accent"
             >
-              {initials || 'U'}
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  width={32}
+                  height={32}
+                  className="avatar-img"
+                />
+              ) : (
+                initials || 'U'
+              )}
             </Link>
             <button
               type="button"

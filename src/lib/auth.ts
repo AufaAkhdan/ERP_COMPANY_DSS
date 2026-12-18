@@ -87,6 +87,7 @@ export async function getCurrentSession(): Promise<SessionInfo | null> {
        u.\`full_name\`,
        u.\`username\`,
        u.\`email\`,
+       u.\`avatar_url\`,
        u.\`is_active\`,
        u.\`last_login_at\`
      FROM \`sessions\` s
@@ -109,6 +110,7 @@ export async function getCurrentSession(): Promise<SessionInfo | null> {
     fullName: String(row.full_name),
     username: String(row.username),
     email: String(row.email),
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
     isActive: Boolean(row.is_active),
     lastLoginAt: row.last_login_at ? new Date(row.last_login_at).toISOString() : null,
   };

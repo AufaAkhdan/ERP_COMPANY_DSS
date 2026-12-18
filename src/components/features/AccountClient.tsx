@@ -75,15 +75,26 @@ export function AccountClient({ user, sessions }: AccountClientProps) {
       <section className="pane-glass p-lg flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <span
-            className="inline-flex items-center justify-center rounded-xl text-lg font-medium shrink-0 num"
+            className="inline-flex items-center justify-center rounded-xl overflow-hidden text-lg font-medium shrink-0 num"
             style={{
-              width: 56,
-              height: 56,
+              width: 64,
+              height: 64,
               background: 'var(--color-accent-soft)',
               color: 'var(--color-accent-deep)',
+              border: 'var(--rule-hair) solid var(--color-rule)',
             }}
           >
-            {initials || 'U'}
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={`Foto profil ${user.fullName}`}
+                width={64}
+                height={64}
+                className="avatar-img"
+              />
+            ) : (
+              initials || 'U'
+            )}
           </span>
           <div className="stack-3xs">
             <h1>{user.fullName}</h1>

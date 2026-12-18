@@ -23,6 +23,7 @@ export interface AuthUser {
   fullName: string;
   username: string;
   email: string;
+  avatarUrl: string | null;
   isActive: boolean;
   lastLoginAt: string | null;
 }
@@ -192,6 +193,7 @@ export interface AdminUserListItem {
   fullName: string;
   username: string;
   email: string;
+  avatarUrl: string | null;
   role: RoleSlug;
   roleName: string;
   isActive: boolean;
