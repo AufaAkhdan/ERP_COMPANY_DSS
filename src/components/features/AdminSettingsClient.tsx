@@ -64,9 +64,9 @@ export function AdminSettingsClient({ initial }: { initial: SiteSettings }) {
             Konfigurasi global situs, identitas aplikasi, informasi studi kasus, kebijakan registrasi, dan proteksi brute-force login.
           </p>
         </div>
-        <span className="tag tag--amber">
+        <span className="tag tag--emerald">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          Khusus Super Admin
+          Akses Admin
         </span>
       </div>
 

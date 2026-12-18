@@ -4,6 +4,7 @@ import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 import { hashPassword } from '@/lib/crypto';
 import { ensureDatabaseReady } from '@/lib/db';
+import { getRoleLabel, normalizeRoleSlug } from '@/lib/rbac';
 import type { RoleSlug } from '@/lib/types';
 import {
   assertSameOrigin,
@@ -25,22 +26,25 @@ export async function GET() {
             u.\`is_active\`, u.\`failed_login_count\`, u.\`locked_until\`, u.\`last_login_at\`, u.\`created_at\`
      FROM \`users\` u
      INNER JOIN \`roles\` r ON r.\`id\` = u.\`role_id\`
-     ORDER BY FIELD(r.\`slug\`, 'super_admin', 'admin', 'user'), u.\`id\` ASC`,
+     ORDER BY FIELD(r.\`slug\`, 'admin', 'user'), u.\`id\` ASC`,
   );
 
-  const users = rows.map((r) => ({
-    id: Number(r.id),
-    fullName: String(r.full_name),
-    username: String(r.username),
-    email: String(r.email),
-    role: String(r.role_slug) as RoleSlug,
-    roleName: String(r.role_name),
-    isActive: Boolean(r.is_active),
-    failedLoginCount: Number(r.failed_login_count ?? 0),
-    lockedUntil: r.locked_until ? new Date(r.locked_until).toISOString() : null,
-    lastLoginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
-    createdAt: new Date(r.created_at).toISOString(),
-  }));
+  const users = rows.map((r) => {
+    const role = normalizeRoleSlug(String(r.role_slug));
+    return {
+      id: Number(r.id),
+      fullName: String(r.full_name),
+      username: String(r.username),
+      email: String(r.email),
+      role,
+      roleName: getRoleLabel(role),
+      isActive: Boolean(r.is_active),
+      failedLoginCount: Number(r.failed_login_count ?? 0),
+      lockedUntil: r.locked_until ? new Date(r.locked_until).toISOString() : null,
+      lastLoginAt: r.last_login_at ? new Date(r.last_login_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+    };
+  });
 
   return NextResponse.json({ users });
 }
@@ -63,11 +67,13 @@ export async function POST(request: NextRequest) {
   const username = String(body.username ?? '').trim().toLowerCase();
   const email = String(body.email ?? '').trim().toLowerCase();
   const password = String(body.password ?? '');
-  const roleSlug = String(body.role ?? 'user') as RoleSlug;
+  const rawRole = String(body.role ?? 'user');
 
-  if (!['super_admin', 'admin', 'user'].includes(roleSlug)) {
-    return NextResponse.json({ error: 'Role tidak valid.' }, { status: 400 });
+  if (rawRole !== 'admin' && rawRole !== 'user') {
+    return NextResponse.json({ error: 'Role tidak valid. Pilih Admin atau User.' }, { status: 400 });
   }
+  const roleSlug: RoleSlug = rawRole;
+
   if (fullName.length < 2 || fullName.length > 120) {
     return NextResponse.json({ error: 'Nama lengkap minimal 2 karakter.' }, { status: 400 });
   }
@@ -113,7 +119,7 @@ export async function POST(request: NextRequest) {
     action: 'USER_CREATE',
     entityType: 'user',
     entityId: res.insertId,
-    summary: `Membuat akun ${username} dengan peran ${roleSlug}`,
+    summary: `Membuat akun ${username} dengan peran ${getRoleLabel(roleSlug)}`,
     ipAddress: getClientIp(request),
   });
 

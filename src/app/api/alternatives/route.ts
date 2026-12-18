@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
-import { ensureDatabaseReady, getSpkData } from '@/lib/db';
+import { ensureDatabaseReady } from '@/lib/db';
+import { getSelectedSpkContext, resolvePeriodContext } from '@/lib/period';
 import { assertSameOrigin, getClientIp, validateAlternativePayload } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +12,8 @@ export async function GET() {
   const auth = await requireApiSession('spk:read');
   if (!auth.ok) return auth.response;
 
-  const { alternatives } = await getSpkData();
-  return NextResponse.json({ alternatives });
+  const { alternatives, period } = await getSelectedSpkContext();
+  return NextResponse.json({ alternatives, period });
 }
 
 export async function POST(request: NextRequest) {
@@ -21,6 +22,14 @@ export async function POST(request: NextRequest) {
   }
   const auth = await requireApiSession('spk:write');
   if (!auth.ok) return auth.response;
+
+  const ctx = await resolvePeriodContext();
+  if (ctx.isReadOnly) {
+    return NextResponse.json(
+      { error: `Periode ${ctx.period.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -43,9 +52,10 @@ export async function POST(request: NextRequest) {
     await conn.beginTransaction();
     const [res] = await conn.execute<ResultSetHeader>(
       `INSERT INTO \`alternatives\`
-       (\`code\`, \`name\`, \`price_per_user\`, \`platform_fee_monthly\`, \`fixed_fee_yearly\`, \`impl_min_months\`, \`impl_max_months\`, \`company_size_index\`, \`ease_of_use\`, \`customer_service\`, \`review_count\`, \`notes\`, \`capterra_url\`, \`pricing_url\`)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (\`period_id\`, \`code\`, \`name\`, \`price_per_user\`, \`platform_fee_monthly\`, \`fixed_fee_yearly\`, \`impl_min_months\`, \`impl_max_months\`, \`company_size_index\`, \`ease_of_use\`, \`customer_service\`, \`review_count\`, \`notes\`, \`capterra_url\`, \`pricing_url\`)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        ctx.period.id,
         d.code,
         d.name,
         d.pricePerUser,
@@ -77,7 +87,10 @@ export async function POST(request: NextRequest) {
   } catch (err: unknown) {
     await conn.rollback();
     if (err && typeof err === 'object' && 'code' in err && err.code === 'ER_DUP_ENTRY') {
-      return NextResponse.json({ error: `Kode alternatif ${d.code} sudah digunakan.` }, { status: 409 });
+      return NextResponse.json(
+        { error: `Kode alternatif ${d.code} sudah digunakan pada periode ${ctx.period.code}.` },
+        { status: 409 },
+      );
     }
     throw err;
   } finally {
@@ -91,8 +104,8 @@ export async function POST(request: NextRequest) {
     action: 'ALT_CREATE',
     entityType: 'alternative',
     entityId: insertId,
-    summary: `Menambahkan alternatif ${d.code} (${d.name})`,
-    metadata: { code: d.code, name: d.name },
+    summary: `[${ctx.period.code}] Menambahkan alternatif ${d.code} (${d.name})`,
+    metadata: { periodId: ctx.period.id, periodCode: ctx.period.code, code: d.code, name: d.name },
     ipAddress: getClientIp(request),
   });
 

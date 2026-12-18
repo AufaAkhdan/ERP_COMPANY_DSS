@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { RowDataPacket } from 'mysql2/promise';
 import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
-import { ensureDatabaseReady } from '@/lib/db';
+import { ensureDatabaseReady, getPeriodById } from '@/lib/db';
 import { assertSameOrigin, getClientIp, validateCriterionPayload } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -25,12 +25,19 @@ export async function PUT(
 
   const pool = await ensureDatabaseReady();
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT \`id\`, \`code\`, \`is_core\` FROM \`criteria\` WHERE \`id\` = ? LIMIT 1`,
+    `SELECT \`id\`, \`period_id\`, \`code\`, \`is_core\` FROM \`criteria\` WHERE \`id\` = ? LIMIT 1`,
     [critId],
   );
   const existing = rows[0];
   if (!existing) {
     return NextResponse.json({ error: 'Kriteria tidak ditemukan.' }, { status: 404 });
+  }
+  const ownerPeriod = await getPeriodById(Number(existing.period_id));
+  if (ownerPeriod?.status === 'closed') {
+    return NextResponse.json(
+      { error: `Periode ${ownerPeriod.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
   }
   const isCore = Boolean(existing.is_core);
 
@@ -55,7 +62,7 @@ export async function PUT(
     );
   } catch (err: unknown) {
     if (err && typeof err === 'object' && 'code' in err && err.code === 'ER_DUP_ENTRY') {
-      return NextResponse.json({ error: `Kode kriteria ${finalCode} sudah terdaftar.` }, { status: 409 });
+      return NextResponse.json({ error: `Kode kriteria ${finalCode} sudah terdaftar pada periode ini.` }, { status: 409 });
     }
     throw err;
   }
@@ -67,7 +74,7 @@ export async function PUT(
     action: 'CRITERIA_UPDATE',
     entityType: 'criterion',
     entityId: critId,
-    summary: `Memperbarui kriteria ${finalCode} (${d.type}, bobot ${d.weight})`,
+    summary: `[${ownerPeriod?.code ?? ''}] Memperbarui kriteria ${finalCode} (${d.type}, bobot ${d.weight})`,
     ipAddress: getClientIp(request),
   });
 
@@ -92,12 +99,19 @@ export async function DELETE(
 
   const pool = await ensureDatabaseReady();
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT \`code\`, \`name\`, \`is_core\` FROM \`criteria\` WHERE \`id\` = ? LIMIT 1`,
+    `SELECT \`period_id\`, \`code\`, \`name\`, \`is_core\` FROM \`criteria\` WHERE \`id\` = ? LIMIT 1`,
     [critId],
   );
   const existing = rows[0];
   if (!existing) {
     return NextResponse.json({ error: 'Kriteria tidak ditemukan.' }, { status: 404 });
+  }
+  const ownerPeriod = await getPeriodById(Number(existing.period_id));
+  if (ownerPeriod?.status === 'closed') {
+    return NextResponse.json(
+      { error: `Periode ${ownerPeriod.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
   }
   if (existing.is_core) {
     return NextResponse.json(
@@ -115,7 +129,7 @@ export async function DELETE(
     action: 'CRITERIA_DELETE',
     entityType: 'criterion',
     entityId: critId,
-    summary: `Menghapus kriteria tambahan ${String(existing.code)} (${String(existing.name)})`,
+    summary: `[${ownerPeriod?.code ?? ''}] Menghapus kriteria tambahan ${String(existing.code)} (${String(existing.name)})`,
     ipAddress: getClientIp(request),
   });
 

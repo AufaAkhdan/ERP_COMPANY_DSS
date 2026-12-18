@@ -43,8 +43,8 @@ export interface SeedAlternative {
 
 export const SEED_ROLES: SeedRole[] = [
   {
-    slug: 'super_admin',
-    name: 'Super Admin',
+    slug: 'admin',
+    name: 'Admin',
     permissions: [
       'spk:read',
       'spk:write',
@@ -55,18 +55,7 @@ export const SEED_ROLES: SeedRole[] = [
       'users:manage_all',
       'settings:write',
       'logs:read_all',
-    ],
-  },
-  {
-    slug: 'admin',
-    name: 'Admin',
-    permissions: [
-      'spk:read',
-      'spk:write',
-      'export:run',
-      'admin:access',
-      'users:manage_basic',
-      'logs:read_spk',
+      'periods:manage',
     ],
   },
   {
@@ -78,15 +67,8 @@ export const SEED_ROLES: SeedRole[] = [
 
 export const SEED_USERS: SeedUser[] = [
   {
-    role: 'super_admin',
-    fullName: 'Aufa Akhdan',
-    username: 'superadmin',
-    email: 'superadmin@spk-erp.local',
-    password: 'SuperAdmin#2026',
-  },
-  {
     role: 'admin',
-    fullName: 'Analis ERP (Tim TI)',
+    fullName: 'Aufa Akhdan',
     username: 'admin.erp',
     email: 'admin@spk-erp.local',
     password: 'AdminErp#2026',
@@ -99,6 +81,16 @@ export const SEED_USERS: SeedUser[] = [
     password: 'Manufaktur2026',
   },
 ];
+
+export const SEED_PERIOD = {
+  code: '2026-Q4',
+  name: 'Evaluasi ERP Manufaktur Q4 2026',
+  startDate: '2026-10-01',
+  endDate: '2026-12-31',
+  status: 'active' as const,
+  notes: 'Evaluasi utama 25 pengguna dengan kurs acuan Rp 18.379 / USD dan minimal 50 ulasan Capterra.',
+  createdByName: 'Aufa Akhdan',
+};
 
 export const SEED_SETTINGS: Record<string, string> = {
   app_title: 'ERP·SMART: SPK Pemilihan Sistem ERP',

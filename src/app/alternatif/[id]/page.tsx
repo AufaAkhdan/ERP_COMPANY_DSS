@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/ui/AppShell';
 import { AlternativeDetailClient } from '@/components/features/AlternativeDetailClient';
 import { requirePageSession } from '@/lib/auth';
-import { getSpkData } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { computeSmart } from '@/lib/smart-engine';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export default async function AlternativeDetailPage({
   const [{ id }, { banding }, { alternatives, criteria, assumptions }] = await Promise.all([
     params,
     searchParams,
-    getSpkData(),
+    getSelectedSpkContext(),
   ]);
 
   const altId = Number(id);

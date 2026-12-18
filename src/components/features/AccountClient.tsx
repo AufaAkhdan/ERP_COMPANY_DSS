@@ -93,15 +93,7 @@ export function AccountClient({ user, sessions }: AccountClientProps) {
             </p>
           </div>
         </div>
-        <span
-          className={`tag ${
-            user.role === 'super_admin'
-              ? 'tag--emerald'
-              : user.role === 'admin'
-                ? 'tag--blue'
-                : ''
-          }`}
-        >
+        <span className={`tag ${user.role === 'admin' ? 'tag--emerald' : ''}`}>
           {user.roleName}
         </span>
       </section>

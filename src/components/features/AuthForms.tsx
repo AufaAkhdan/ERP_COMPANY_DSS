@@ -161,7 +161,7 @@ export function LoginFormView({
       </Link>
     </span>
   ) : (
-    <span>Pendaftaran publik sedang ditutup oleh Super Admin.</span>
+    <span>Pendaftaran publik sedang ditutup oleh Admin.</span>
   );
 
   return (
@@ -190,11 +190,11 @@ export function LoginFormView({
           <h1 id="auth-heading">{isAdmin ? 'Masuk panel admin' : 'Masuk'}</h1>
           <p className="auth-sub-copy">
             {isAdmin
-              ? 'Khusus akun dengan peran Admin atau Super Admin.'
+              ? 'Khusus akun dengan peran Admin.'
               : 'Evaluasi peringkat 15 sistem ERP manufaktur.'}
           </p>
         </div>
-        {isAdmin ? <span className="stamp">Pengelola</span> : null}
+        {isAdmin ? <span className="stamp">Admin</span> : null}
       </div>
 
       {error ? (
@@ -228,7 +228,7 @@ export function LoginFormView({
               value={identifier}
               onBlur={() => setTouched((prev) => ({ ...prev, id: true }))}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={isAdmin ? 'superadmin@spk-erp.local' : 'manajer.pabrik'}
+              placeholder={isAdmin ? 'admin@spk-erp.local' : 'manajer.pabrik'}
               className="auth-inp auth-inp--icon"
             />
           </div>
@@ -318,14 +318,6 @@ export function LoginFormView({
           </div>
         ) : (
           <div className="auth-stub-pills">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => { setIdentifier('superadmin'); setPassword('SuperAdmin#2026'); }}
-              className={`auth-pill-key ${identifier === 'superadmin' ? 'auth-pill-key--done' : ''}`}
-            >
-              superadmin
-            </button>
             <button
               type="button"
               disabled={submitting}
@@ -438,7 +430,7 @@ export function RegisterFormView({ settings, kurs }: { settings: SiteSettings; k
           <div className="auth-head-copy">
             <h1 id="auth-heading">Pendaftaran publik ditutup</h1>
             <p className="auth-sub-copy">
-              Akses registrasi mandiri dinonaktifkan oleh Super Admin. Hubungi pengelola untuk pembuatan akun baru.
+              Akses registrasi mandiri dinonaktifkan oleh Admin. Hubungi pengelola untuk pembuatan akun baru.
             </p>
           </div>
           <Link href="/login" className="btn btn--primary btn--touch w-full">

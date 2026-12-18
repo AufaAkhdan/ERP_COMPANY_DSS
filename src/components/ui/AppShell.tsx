@@ -1,6 +1,8 @@
 import { Database } from 'lucide-react';
-import { checkDatabaseHealth, getSiteSettings, getSpkData } from '@/lib/db';
+import { checkDatabaseHealth, getSiteSettings } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import type { AuthUser } from '@/lib/types';
+import { PeriodBanner } from './PeriodBanner';
 import { TopNav } from './TopNav';
 
 interface AppShellProps {
@@ -11,7 +13,7 @@ interface AppShellProps {
 export async function AppShell({ user, children }: AppShellProps) {
   const [settings, spk, db] = await Promise.all([
     getSiteSettings(),
-    getSpkData(),
+    getSelectedSpkContext(),
     checkDatabaseHealth(),
   ]);
 
@@ -24,8 +26,11 @@ export async function AppShell({ user, children }: AppShellProps) {
         kurs={spk.assumptions.kurs}
         altCount={spk.alternatives.length}
         critCount={spk.criteria.length}
+        period={spk.period}
+        periods={spk.periods}
       />
       <main id="main-content" className="app-main">
+        <PeriodBanner period={spk.period} activePeriod={spk.activePeriod} />
         {children}
       </main>
       <footer className="app-footer">
@@ -40,7 +45,9 @@ export async function AppShell({ user, children }: AppShellProps) {
             <span className={`tag ${db.ok ? 'tag--emerald' : ''}`}>
               {db.ok ? 'MySQL terhubung' : 'MySQL terputus'}
             </span>
-            <span>Kurs acuan Rp {spk.assumptions.kurs.toLocaleString('id-ID')} / USD</span>
+            <span>
+              Periode {spk.period.code}, Kurs Rp {spk.assumptions.kurs.toLocaleString('id-ID')} / USD
+            </span>
           </span>
         </div>
       </footer>

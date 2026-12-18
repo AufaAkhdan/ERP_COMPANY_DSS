@@ -4,7 +4,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { NextResponse } from 'next/server';
 import { generateRandomToken, sha256Hex } from './crypto';
 import { ensureDatabaseReady, getSiteSettings } from './db';
-import { hasPermission } from './rbac';
+import { getRoleLabel, hasPermission, normalizeRoleSlug } from './rbac';
 import type { AuthUser, Permission, PortalType, RoleSlug, SessionInfo, UserSessionRow } from './types';
 
 export const SESSION_COOKIE_NAME = 'spk_session';
@@ -100,11 +100,12 @@ export async function getCurrentSession(): Promise<SessionInfo | null> {
   const row = rows[0];
   if (!row || !row.is_active) return null;
 
+  const normalizedRole = normalizeRoleSlug(String(row.role_slug));
   const user: AuthUser = {
     id: Number(row.user_id),
     roleId: Number(row.role_id),
-    role: String(row.role_slug) as RoleSlug,
-    roleName: String(row.role_name),
+    role: normalizedRole,
+    roleName: getRoleLabel(normalizedRole),
     fullName: String(row.full_name),
     username: String(row.username),
     email: String(row.email),

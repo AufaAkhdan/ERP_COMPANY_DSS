@@ -15,6 +15,9 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { formatIdInt } from '@/lib/smart-engine';
 
 interface AdminContentClientProps {
+  periodCode: string;
+  periodName: string;
+  isReadOnly: boolean;
   altCount: number;
   critCount: number;
   usersCount: number;
@@ -24,6 +27,9 @@ interface AdminContentClientProps {
 }
 
 export function AdminContentClient({
+  periodCode,
+  periodName,
+  isReadOnly,
   altCount,
   critCount,
   usersCount,
@@ -59,7 +65,7 @@ export function AdminContentClient({
       }
       setModalOpen(false);
       setConfirmWord('');
-      notify('Dataset SPK berhasil dipulihkan ke 15 ERP awal dan kurs Rp 18.379.', 'success');
+      notify(`Dataset periode ${periodCode} berhasil dipulihkan ke 15 ERP awal dan kurs Rp 18.379.`, 'success');
       router.refresh();
     } catch {
       setErr('Gagal terhubung ke server.');
@@ -73,7 +79,7 @@ export function AdminContentClient({
       <div className="stack-xs">
         <h1>Data SPK dan Reset Dataset</h1>
         <p className="text-sm text-muted">
-          Pemeliharaan dataset dan ekspor workbook Excel, kelola alternatif, kriteria, serta pemulihan dataset awal.
+          Pemeliharaan dataset untuk periode <strong className="num text-ink">{periodCode}</strong> ({periodName}) serta ekspor buku kerja Excel.
         </p>
       </div>
 
@@ -89,7 +95,7 @@ export function AdminContentClient({
           </div>
           <h2>{altCount} Sistem ERP</h2>
           <p className="text-xs text-muted">
-            Tambah, ubah, atau hapus kandidat ERP pada tabel alternatives.
+            Tambah, ubah, atau hapus kandidat ERP pada periode {periodCode}.
           </p>
         </Link>
 
@@ -119,7 +125,7 @@ export function AdminContentClient({
           </div>
           <h2>Unduh Laporan Excel</h2>
           <p className="text-xs text-muted">
-            Ekspor buku kerja .xlsx berumus aktif langsung dari MySQL.
+            Ekspor buku kerja .xlsx berumus aktif untuk periode {periodCode}.
           </p>
         </a>
       </div>
@@ -128,9 +134,9 @@ export function AdminContentClient({
         <div className="flex items-start gap-3" style={{ maxWidth: '60ch' }}>
           <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
           <div className="stack-xs">
-            <h2 className="text-error">Reset Dataset SPK ke Kondisi Awal</h2>
+            <h2 className="text-error">Reset Dataset Periode {periodCode}</h2>
             <p className="text-xs text-ink-2 leading-relaxed">
-              Memulihkan 4 tabel SPK (15 sistem ERP awal, 5 kriteria inti, dan kurs acuan Rp 18.379). Akun pengguna, sesi aktif, pengaturan situs, dan log aktivitas tetap aman dan tidak dihapus.
+              Memulihkan dataset SPK pada periode <strong className="num text-ink">{periodCode}</strong> ke 15 sistem ERP awal, 5 kriteria inti, dan kurs acuan Rp 18.379. Periode lain, akun pengguna, pengaturan situs, dan log aktivitas tetap aman.
             </p>
           </div>
         </div>
@@ -148,7 +154,9 @@ export function AdminContentClient({
             Reset dataset
           </button>
         ) : (
-          <span className="tag tag--danger">Khusus Super Admin</span>
+          <span className="tag tag--amber">
+            {isReadOnly ? 'Periode Arsip Terkunci' : 'Akses Terbatas'}
+          </span>
         )}
       </section>
 
@@ -161,11 +169,11 @@ export function AdminContentClient({
         >
           <form className="modal-panel stack-md" onSubmit={runReset} noValidate>
             <h2 id="reset-dialog-title" className="text-error">
-              Konfirmasi Reset Dataset SPK
+              Konfirmasi Reset Periode {periodCode}
             </h2>
             <p className="text-xs text-ink-2 leading-relaxed">
               Ketik <code className="code-badge">RESET</code> untuk mengembalikan 15 alternatif ERP awal, 5 kriteria, dan kurs{' '}
-              <strong className="num text-ink">Rp 18.379</strong>. Akun dan riwayat aktivitas tetap tersimpan.
+              <strong className="num text-ink">Rp 18.379</strong> pada periode <strong className="num text-ink">{periodCode}</strong>. Periode arsip lain dan akun tetap tersimpan.
             </p>
             <div>
               <label htmlFor="reset-confirm-input" className="field-label">

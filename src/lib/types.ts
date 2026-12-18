@@ -1,6 +1,7 @@
-export type RoleSlug = 'super_admin' | 'admin' | 'user';
+export type RoleSlug = 'admin' | 'user';
 export type PortalType = 'user' | 'admin';
 export type CriterionType = 'Cost' | 'Benefit';
+export type PeriodStatus = 'active' | 'draft' | 'closed';
 
 export type Permission =
   | 'spk:read'
@@ -10,10 +11,9 @@ export type Permission =
   | 'export:run'
   | 'admin:access'
   | 'users:manage_all'
-  | 'users:manage_basic'
   | 'settings:write'
   | 'logs:read_all'
-  | 'logs:read_spk';
+  | 'periods:manage';
 
 export interface AuthUser {
   id: number;
@@ -43,8 +43,33 @@ export interface UserSessionRow {
   isCurrent: boolean;
 }
 
+export interface EvaluationPeriod {
+  id: number;
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: PeriodStatus;
+  notes: string;
+  createdByName: string;
+  updatedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PeriodSummary extends EvaluationPeriod {
+  alternativesCount: number;
+  criteriaCount: number;
+  kurs: number;
+  usersCount: number;
+  winnerCode: string | null;
+  winnerName: string | null;
+  winnerScore: number | null;
+}
+
 export interface Criterion {
   id: number;
+  periodId?: number;
   code: string;
   name: string;
   type: CriterionType;
@@ -56,6 +81,7 @@ export interface Criterion {
 
 export interface Assumptions {
   id: number;
+  periodId?: number;
   users: number;
   kurs: number;
   minReviews: number;
@@ -66,6 +92,7 @@ export interface Assumptions {
 
 export interface Alternative {
   id: number;
+  periodId?: number;
   code: string;
   name: string;
   pricePerUser: number;

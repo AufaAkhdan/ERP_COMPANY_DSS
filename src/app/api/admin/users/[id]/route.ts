@@ -4,18 +4,18 @@ import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
 import { hashPassword } from '@/lib/crypto';
 import { ensureDatabaseReady } from '@/lib/db';
-import { canManageUserTarget } from '@/lib/rbac';
+import { canManageUserTarget, getRoleLabel, normalizeRoleSlug } from '@/lib/rbac';
 import type { RoleSlug } from '@/lib/types';
 import { assertSameOrigin, getClientIp, validatePasswordStrength } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
 
-async function countActiveSuperAdmins(pool: Awaited<ReturnType<typeof ensureDatabaseReady>>): Promise<number> {
+async function countActiveAdmins(pool: Awaited<ReturnType<typeof ensureDatabaseReady>>): Promise<number> {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT COUNT(*) AS cnt
      FROM \`users\` u
      INNER JOIN \`roles\` r ON r.\`id\` = u.\`role_id\`
-     WHERE r.\`slug\` = 'super_admin' AND u.\`is_active\` = 1`,
+     WHERE r.\`slug\` = 'admin' AND u.\`is_active\` = 1`,
   );
   return Number(rows[0]?.cnt ?? 0);
 }
@@ -27,7 +27,7 @@ export async function PATCH(
   if (!assertSameOrigin(request)) {
     return NextResponse.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403 });
   }
-  const auth = await requireApiSession('admin:access');
+  const auth = await requireApiSession('users:manage_all');
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
@@ -56,24 +56,24 @@ export async function PATCH(
   if (!target) {
     return NextResponse.json({ error: 'Pengguna tidak ditemukan.' }, { status: 404 });
   }
-  const targetRole = String(target.role_slug) as RoleSlug;
+  const targetRole = normalizeRoleSlug(String(target.role_slug));
   const actorRole = auth.session.user.role;
   const ipAddress = getClientIp(request);
 
-  // Action 1: Change role (Super Admin only)
+  // Action 1: Change role (Admin)
   if (typeof body.role === 'string') {
     if (!canManageUserTarget(actorRole, targetRole, 'change_role')) {
-      return NextResponse.json({ error: 'Hanya Super Admin yang dapat mengubah peran akun.' }, { status: 403 });
+      return NextResponse.json({ error: 'Hanya Admin yang dapat mengubah peran akun.' }, { status: 403 });
     }
-    const nextRole = body.role as RoleSlug;
-    if (!['super_admin', 'admin', 'user'].includes(nextRole)) {
-      return NextResponse.json({ error: 'Peran tujuan tidak valid.' }, { status: 400 });
+    if (body.role !== 'admin' && body.role !== 'user') {
+      return NextResponse.json({ error: 'Peran tujuan tidak valid. Pilih Admin atau User.' }, { status: 400 });
     }
-    if (targetRole === 'super_admin' && nextRole !== 'super_admin') {
-      const activeSAs = await countActiveSuperAdmins(pool);
-      if (activeSAs <= 1 && target.is_active) {
+    const nextRole: RoleSlug = body.role;
+    if (targetRole === 'admin' && nextRole !== 'admin') {
+      const activeAdmins = await countActiveAdmins(pool);
+      if (activeAdmins <= 1 && target.is_active) {
         return NextResponse.json(
-          { error: 'Tidak dapat menurunkan peran karena hanya tersisa 1 Super Admin aktif.' },
+          { error: 'Tidak dapat menurunkan peran karena hanya tersisa 1 Admin aktif.' },
           { status: 400 },
         );
       }
@@ -96,16 +96,16 @@ export async function PATCH(
       action: 'USER_ROLE_CHANGE',
       entityType: 'user',
       entityId: targetId,
-      summary: `Mengubah peran ${String(target.username)} dari ${targetRole} menjadi ${nextRole}`,
+      summary: `Mengubah peran ${String(target.username)} dari ${getRoleLabel(targetRole)} menjadi ${getRoleLabel(nextRole)}`,
       ipAddress,
     });
     return NextResponse.json({ ok: true });
   }
 
-  // Action 2: Force reset password (Super Admin only)
+  // Action 2: Force reset password (Admin)
   if (typeof body.newPassword === 'string') {
     if (!canManageUserTarget(actorRole, targetRole, 'reset_password')) {
-      return NextResponse.json({ error: 'Hanya Super Admin yang dapat mereset password pengguna lain.' }, { status: 403 });
+      return NextResponse.json({ error: 'Hanya Admin yang dapat mereset password pengguna lain.' }, { status: 403 });
     }
     const pwErr = validatePasswordStrength(body.newPassword);
     if (pwErr) return NextResponse.json({ error: pwErr }, { status: 400 });
@@ -133,16 +133,13 @@ export async function PATCH(
   // Action 3: Toggle active / unlock
   if (typeof body.isActive === 'boolean') {
     if (!canManageUserTarget(actorRole, targetRole, 'toggle_active')) {
-      return NextResponse.json(
-        { error: 'Admin hanya dapat mengaktifkan atau menonaktifkan akun dengan peran User.' },
-        { status: 403 },
-      );
+      return NextResponse.json({ error: 'Hanya Admin yang dapat mengubah status akun.' }, { status: 403 });
     }
-    if (!body.isActive && targetRole === 'super_admin') {
-      const activeSAs = await countActiveSuperAdmins(pool);
-      if (activeSAs <= 1 && target.is_active) {
+    if (!body.isActive && targetRole === 'admin') {
+      const activeAdmins = await countActiveAdmins(pool);
+      if (activeAdmins <= 1 && target.is_active) {
         return NextResponse.json(
-          { error: 'Tidak dapat menonaktifkan akun karena hanya tersisa 1 Super Admin aktif.' },
+          { error: 'Tidak dapat menonaktifkan akun karena hanya tersisa 1 Admin aktif.' },
           { status: 400 },
         );
       }

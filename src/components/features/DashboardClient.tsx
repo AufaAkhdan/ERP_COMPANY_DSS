@@ -9,7 +9,7 @@ import {
   FileSpreadsheet,
   Plus,
 } from 'lucide-react';
-import type { SensitivityReport, SmartResult } from '@/lib/types';
+import type { EvaluationPeriod, SensitivityReport, SmartResult } from '@/lib/types';
 import { formatIdInt, formatIdNumber } from '@/lib/smart-engine';
 
 const CRIT_VARS = [
@@ -44,12 +44,13 @@ function ScoreWithMutedDecimals({ value }: { value: number }) {
 }
 
 interface DashboardClientProps {
+  period: EvaluationPeriod;
   smart: SmartResult;
   sensitivity: SensitivityReport;
   canWrite: boolean;
 }
 
-export function DashboardClient({ smart, sensitivity, canWrite }: DashboardClientProps) {
+export function DashboardClient({ period, smart, sensitivity, canWrite }: DashboardClientProps) {
   const top = smart.sorted[0];
   const second = smart.sorted[1];
   const [selectedId, setSelectedId] = useState<number>(top?.alternative.id ?? 0);
@@ -114,9 +115,27 @@ export function DashboardClient({ smart, sensitivity, canWrite }: DashboardClien
       {/* Page Header */}
       <div className="page-header">
         <div className="stack-xs">
-          <h1>Ringkasan Keputusan Sistem ERP</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1>Ringkasan Keputusan Sistem ERP</h1>
+            <span
+              className={`tag num ${
+                period.status === 'active'
+                  ? 'tag--emerald'
+                  : period.status === 'closed'
+                    ? 'tag--amber'
+                    : ''
+              }`}
+            >
+              {period.code} ·{' '}
+              {period.status === 'active'
+                ? 'Aktif'
+                : period.status === 'closed'
+                  ? 'Selesai'
+                  : 'Draf'}
+            </span>
+          </div>
           <p className="text-sm text-muted">
-            Evaluasi multi-kriteria metode SMART atas {smart.rows.length} sistem ERP manufaktur dengan acuan{' '}
+            Periode <strong className="text-ink-2 font-medium">{period.name}</strong>: evaluasi multi-kriteria metode SMART atas {smart.rows.length} sistem ERP manufaktur dengan acuan{' '}
             <strong className="text-ink-2 num font-medium">{smart.assumptions.users} pengguna</strong> dan kurs{' '}
             <strong className="text-ink-2 num font-medium">Rp {formatIdInt(smart.assumptions.kurs)}</strong> / USD.
           </p>

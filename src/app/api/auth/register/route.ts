@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const settings = await getSiteSettings();
   if (!settings.publicRegisterEnabled) {
     return NextResponse.json(
-      { error: 'Pendaftaran akun publik sedang ditutup oleh Super Admin.' },
+      { error: 'Pendaftaran akun publik sedang ditutup oleh Admin.' },
       { status: 403 },
     );
   }

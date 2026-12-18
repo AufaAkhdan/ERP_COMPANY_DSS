@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/ui/AppShell';
 import { CalculationClient } from '@/components/features/CalculationClient';
 import { requirePageSession } from '@/lib/auth';
-import { getSpkData } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { computeSmart } from '@/lib/smart-engine';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ export default async function CalculationPage({
   const session = await requirePageSession();
   const [{ tahap }, { alternatives, criteria, assumptions }] = await Promise.all([
     searchParams,
-    getSpkData(),
+    getSelectedSpkContext(),
   ]);
 
   const stage =

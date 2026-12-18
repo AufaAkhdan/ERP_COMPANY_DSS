@@ -3,26 +3,26 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  CalendarRange,
   Database,
   History,
   LayoutDashboard,
-  Lock,
   Settings,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import type { RoleSlug } from '@/lib/types';
 
-export function AdminSubNav({ role }: { role: RoleSlug }) {
+export function AdminSubNav({ role: _role }: { role: RoleSlug }) {
   const pathname = usePathname();
-  const isSA = role === 'super_admin';
 
   const items = [
-    { href: '/admin', label: 'Ringkasan', icon: LayoutDashboard, locked: false },
-    { href: '/admin/pengguna', label: 'Pengguna', icon: Users, locked: false },
-    { href: '/admin/konten', label: 'Data & Reset', icon: Database, locked: false },
-    { href: '/admin/pengaturan', label: 'Pengaturan', icon: Settings, locked: !isSA },
-    { href: '/admin/aktivitas', label: 'Log Aktivitas', icon: History, locked: false },
+    { href: '/admin', label: 'Ringkasan', icon: LayoutDashboard },
+    { href: '/admin/periode', label: 'Periode', icon: CalendarRange },
+    { href: '/admin/pengguna', label: 'Pengguna', icon: Users },
+    { href: '/admin/konten', label: 'Data & Reset', icon: Database },
+    { href: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+    { href: '/admin/aktivitas', label: 'Log Aktivitas', icon: History },
   ];
 
   return (
@@ -37,9 +37,7 @@ export function AdminSubNav({ role }: { role: RoleSlug }) {
             <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             Panel Admin
           </span>
-          <span className={`tag ${isSA ? 'tag--emerald' : 'tag--blue'}`}>
-            {isSA ? 'Super Admin' : 'Admin'}
-          </span>
+          <span className="tag tag--emerald">Admin</span>
         </div>
 
         <nav className="flex flex-col gap-1">
@@ -57,14 +55,13 @@ export function AdminSubNav({ role }: { role: RoleSlug }) {
                   <Icon className="w-4 h-4" aria-hidden="true" />
                   <span>{item.label}</span>
                 </span>
-                {item.locked ? <Lock className="w-3.5 h-3.5 text-muted" aria-hidden="true" /> : null}
               </Link>
             );
           })}
         </nav>
       </aside>
 
-      <nav className="lg:hidden ruled-tabs mb-4" aria-label="Navigasi Panel Admin">
+      <nav className="ruled-tabs ruled-tabs--mobile mb-4" aria-label="Navigasi Panel Admin">
         {items.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -77,7 +74,6 @@ export function AdminSubNav({ role }: { role: RoleSlug }) {
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{item.label}</span>
-              {item.locked ? <Lock className="w-3 h-3" aria-hidden="true" /> : null}
             </Link>
           );
         })}

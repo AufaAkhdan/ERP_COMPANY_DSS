@@ -2,8 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeAnnualCostMillions, computeSensitivity, computeSmart } from '../src/lib/smart-engine.ts';
 import { SEED_ALTERNATIVES, SEED_ASSUMPTIONS, SEED_CRITERIA } from '../src/lib/seed-data.ts';
-import { canManageUserTarget, canRoleUsePortal, hasPermission } from '../src/lib/rbac.ts';
-import { isValidHttpUrl, sanitizeNextPath, sanitizeSpreadsheetCell, validatePasswordStrength } from '../src/lib/validators.ts';
+import { canManageUserTarget, canRoleUsePortal, hasPermission, normalizeRoleSlug } from '../src/lib/rbac.ts';
+import {
+  isValidHttpUrl,
+  sanitizeNextPath,
+  sanitizeSpreadsheetCell,
+  validatePasswordStrength,
+  validatePeriodPayload,
+} from '../src/lib/validators.ts';
 import { hashPassword, verifyPassword } from '../src/lib/crypto.ts';
 
 const alternatives = SEED_ALTERNATIVES.map((a, idx) => ({ id: idx + 1, ...a, extraScores: {} }));
@@ -41,25 +47,62 @@ test('Sensitivity analysis confirms w1=50 flips #1 to Cetec ERP (0.723856)', () 
   assert.equal(sens.isDownStable, false);
 });
 
-test('RBAC matrix enforces portal separation and 3-tier access boundaries', () => {
+test('RBAC matrix enforces portal separation and merged 2-tier Admin/User access', () => {
   assert.equal(canRoleUsePortal('user', 'user'), true);
   assert.equal(canRoleUsePortal('user', 'admin'), false);
   assert.equal(canRoleUsePortal('admin', 'admin'), true);
   assert.equal(canRoleUsePortal('admin', 'user'), false);
-  assert.equal(canRoleUsePortal('super_admin', 'admin'), true);
+  assert.equal(normalizeRoleSlug('super_admin'), 'admin');
 
   assert.equal(hasPermission('user', 'spk:write'), false);
   assert.equal(hasPermission('user', 'admin:access'), false);
+  assert.equal(hasPermission('user', 'periods:manage'), false);
+
   assert.equal(hasPermission('admin', 'spk:write'), true);
-  assert.equal(hasPermission('admin', 'dataset:reset'), false);
-  assert.equal(hasPermission('admin', 'settings:write'), false);
-  assert.equal(hasPermission('super_admin', 'dataset:reset'), true);
-  assert.equal(hasPermission('super_admin', 'settings:write'), true);
+  assert.equal(hasPermission('admin', 'dataset:reset'), true);
+  assert.equal(hasPermission('admin', 'settings:write'), true);
+  assert.equal(hasPermission('admin', 'periods:manage'), true);
+  assert.equal(hasPermission('admin', 'logs:read_all'), true);
 
   assert.equal(canManageUserTarget('admin', 'user', 'toggle_active'), true);
-  assert.equal(canManageUserTarget('admin', 'admin', 'toggle_active'), false);
-  assert.equal(canManageUserTarget('admin', 'user', 'change_role'), false);
-  assert.equal(canManageUserTarget('super_admin', 'admin', 'change_role'), true);
+  assert.equal(canManageUserTarget('admin', 'admin', 'toggle_active'), true);
+  assert.equal(canManageUserTarget('admin', 'user', 'change_role'), true);
+  assert.equal(canManageUserTarget('user', 'user', 'toggle_active'), false);
+});
+
+test('Period validator enforces code format, date range, and allowed status', () => {
+  const valid = validatePeriodPayload({
+    code: '2027-q1',
+    name: 'Evaluasi ERP Q1 2027',
+    startDate: '2027-01-01',
+    endDate: '2027-03-31',
+    status: 'draft',
+    seedSource: 'clone',
+    notes: 'Simulasi kuartal baru',
+  });
+  assert.equal(valid.ok, true);
+  if (valid.ok) {
+    assert.equal(valid.data.code, '2027-Q1');
+    assert.equal(valid.data.seedSource, 'clone');
+  }
+
+  const badDates = validatePeriodPayload({
+    code: '2027-Q2',
+    name: 'Tanggal Terbalik',
+    startDate: '2027-06-30',
+    endDate: '2027-04-01',
+    status: 'draft',
+  });
+  assert.equal(badDates.ok, false);
+
+  const badCode = validatePeriodPayload({
+    code: 'A',
+    name: 'Kode Terlalu Pendek',
+    startDate: '2027-01-01',
+    endDate: '2027-03-31',
+    status: 'draft',
+  });
+  assert.equal(badCode.ok, false);
 });
 
 test('Security validators block open redirects, javascript URLs, and formula injection', () => {

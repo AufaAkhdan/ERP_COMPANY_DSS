@@ -7,6 +7,7 @@ import {
   Activity,
   Boxes,
   Calculator,
+  CalendarRange,
   ChevronDown,
   Database,
   Download,
@@ -20,7 +21,7 @@ import {
   UserCog,
   X,
 } from 'lucide-react';
-import type { AuthUser } from '@/lib/types';
+import type { AuthUser, EvaluationPeriod } from '@/lib/types';
 import { ThemeToggle } from './ThemeToggle';
 
 interface TopNavProps {
@@ -30,6 +31,8 @@ interface TopNavProps {
   kurs: number;
   altCount: number;
   critCount: number;
+  period: EvaluationPeriod;
+  periods: EvaluationPeriod[];
 }
 
 const NAV_ITEMS = [
@@ -40,18 +43,36 @@ const NAV_ITEMS = [
   { href: '/sensitivitas', label: 'Sensitivitas', icon: Activity },
 ];
 
-export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNavProps) {
+function periodStatusLabel(status: EvaluationPeriod['status']): string {
+  if (status === 'active') return 'Aktif';
+  if (status === 'closed') return 'Selesai';
+  return 'Draf';
+}
+
+export function TopNav({
+  user,
+  dbOk,
+  dbName,
+  kurs,
+  altCount,
+  critCount,
+  period,
+  periods,
+}: TopNavProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [periodOpen, setPeriodOpen] = useState(false);
   const [dbOpen, setDbOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [switchingPeriod, setSwitchingPeriod] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const periodMenuRef = useRef<HTMLDivElement | null>(null);
   const dbMenuRef = useRef<HTMLDivElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const isManager = user.role === 'super_admin' || user.role === 'admin';
+  const isManager = user.role === 'admin';
   const inAdmin = pathname.startsWith('/admin');
   const initials = user.fullName
     .split(/\s+/)
@@ -62,6 +83,7 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setPeriodOpen(false);
         setDbOpen(false);
         setUserOpen(false);
         setMobileOpen(false);
@@ -69,6 +91,9 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
     };
     const onClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
+      if (periodMenuRef.current && !periodMenuRef.current.contains(target)) {
+        setPeriodOpen(false);
+      }
       if (dbMenuRef.current && !dbMenuRef.current.contains(target)) {
         setDbOpen(false);
       }
@@ -83,6 +108,31 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
       document.removeEventListener('mousedown', onClickOutside);
     };
   }, []);
+
+  async function selectPeriod(periodId: number) {
+    if (periodId === period.id) {
+      setPeriodOpen(false);
+      setMobileOpen(false);
+      return;
+    }
+    setSwitchingPeriod(true);
+    try {
+      await fetch('/api/periods/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ periodId }),
+      });
+      setPeriodOpen(false);
+      setMobileOpen(false);
+      if (pathname.startsWith('/alternatif/')) {
+        router.push('/alternatif');
+      } else {
+        router.refresh();
+      }
+    } finally {
+      setSwitchingPeriod(false);
+    }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -118,14 +168,14 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
           </span>
           <span className="flex flex-col leading-none">
             <span className="brand-name">ERP·SMART</span>
-            <span className="text-xs font-medium text-muted mt-0.5">
+            <span className="hidden 2xl:block text-xs font-medium text-muted mt-0.5">
               Evaluasi Multi-Kriteria
             </span>
           </span>
         </Link>
 
-        {/* Primary Pill Nav */}
-        <nav className="nav-pill-track hidden xl:flex" aria-label="Navigasi utama">
+        {/* Primary Pill Nav (single responsive track; icons shown on 2xl+) */}
+        <nav className="nav-pill-track" aria-label="Navigasi utama">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
@@ -136,24 +186,7 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                 className={`nav-link ${active ? 'is-active' : ''}`}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Compact Nav for lg..xl */}
-        <nav className="nav-pill-track hidden lg:flex xl:hidden" aria-label="Navigasi utama">
-          {NAV_ITEMS.map((item) => {
-            const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link ${active ? 'is-active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-              >
+                <Icon className="w-3.5 h-3.5 nav-link-icon" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             );
@@ -161,10 +194,80 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Period Switcher Popover */}
+          <div className="relative hidden md:block" ref={periodMenuRef}>
+            <button
+              type="button"
+              disabled={switchingPeriod}
+              onClick={() => {
+                setPeriodOpen((prev) => !prev);
+                setDbOpen(false);
+                setUserOpen(false);
+              }}
+              className={`period-trigger ${period.status !== 'active' ? 'is-archive' : ''}`}
+              aria-expanded={periodOpen}
+              aria-label={`Pilih periode evaluasi (${period.code}, ${periodStatusLabel(period.status)})`}
+              title={`Periode ${period.code} (${periodStatusLabel(period.status)})`}
+            >
+              <span className="period-dot" aria-hidden="true" />
+              <span className="num">{period.code}</span>
+              <span className="hidden 2xl:inline num">· {periodStatusLabel(period.status)}</span>
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+
+            {periodOpen ? (
+              <div className="nav-popover stack-xs" style={{ width: 300 }}>
+                <div className="flex items-center justify-between gap-2 px-2 pb-1.5 hairline-b">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink">
+                    <CalendarRange className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                    Periode Evaluasi
+                  </span>
+                  {isManager ? (
+                    <Link
+                      href="/admin/periode"
+                      onClick={() => setPeriodOpen(false)}
+                      className="link-inline text-xs"
+                    >
+                      Kelola
+                    </Link>
+                  ) : null}
+                </div>
+
+                <div className="stack-2xs max-h-72 overflow-y-auto">
+                  {periods.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={switchingPeriod}
+                      onClick={() => selectPeriod(p.id)}
+                      className={`period-opt ${p.id === period.id ? 'is-selected' : ''}`}
+                    >
+                      <span className="flex items-center justify-between gap-2 w-full">
+                        <strong className="num text-xs text-ink">{p.code}</strong>
+                        <span
+                          className={`tag ${
+                            p.status === 'active'
+                              ? 'tag--emerald'
+                              : p.status === 'closed'
+                                ? 'tag--amber'
+                                : ''
+                          }`}
+                        >
+                          {periodStatusLabel(p.status)}
+                        </span>
+                      </span>
+                      <span className="text-xs text-ink-2 truncate w-full">{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <ThemeToggle />
 
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-1.5">
             {/* Database & Export Popover */}
             <div className="relative" ref={dbMenuRef}>
               <button
@@ -172,15 +275,17 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                 onClick={() => {
                   setDbOpen((prev) => !prev);
                   setUserOpen(false);
+                  setPeriodOpen(false);
                 }}
                 className="btn btn--quiet btn--sm"
                 aria-expanded={dbOpen}
+                aria-label={dbOk ? 'Status basis data MySQL terhubung' : 'Status basis data MySQL terputus'}
               >
                 <Database
                   className={`w-3.5 h-3.5 ${dbOk ? 'text-accent' : 'text-error'}`}
                   aria-hidden="true"
                 />
-                <span>{dbOk ? 'MySQL' : 'MySQL off'}</span>
+                <span className="hidden xl:inline">{dbOk ? 'MySQL' : 'MySQL off'}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
               </button>
 
@@ -212,7 +317,8 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                   </div>
 
                   <p className="text-[11px] text-muted">
-                    Skema aktif: <code className="code-badge">{dbName}</code> (XAMPP port 3306)
+                    Skema aktif: <code className="code-badge">{dbName}</code> · Periode{' '}
+                    <strong className="num text-ink">{period.code}</strong>
                   </p>
 
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -264,6 +370,7 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                 onClick={() => {
                   setUserOpen((prev) => !prev);
                   setDbOpen(false);
+                  setPeriodOpen(false);
                 }}
                 className="btn btn--quiet btn--sm"
                 style={{ paddingLeft: 6 }}
@@ -281,7 +388,9 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                 >
                   {initials || 'U'}
                 </span>
-                <span className="max-w-[116px] truncate">{user.fullName.split(' ')[0]}</span>
+                <span className="hidden xl:inline max-w-[92px] truncate">
+                  {user.fullName.split(' ')[0]}
+                </span>
                 <ChevronDown className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
               </button>
 
@@ -290,15 +399,7 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                   <div className="pb-2.5 hairline-b stack-3xs">
                     <div className="flex items-center justify-between gap-2">
                       <strong className="text-sm text-ink truncate">{user.fullName}</strong>
-                      <span
-                        className={`tag ${
-                          user.role === 'super_admin'
-                            ? 'tag--emerald'
-                            : user.role === 'admin'
-                              ? 'tag--blue'
-                              : ''
-                        }`}
-                      >
+                      <span className={`tag ${user.role === 'admin' ? 'tag--emerald' : ''}`}>
                         {user.roleName}
                       </span>
                     </div>
@@ -325,7 +426,7 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
                         style={{ minHeight: 38 }}
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Shield className="w-4 h-4 text-amber" aria-hidden="true" />
+                          <Shield className="w-4 h-4 text-accent" aria-hidden="true" />
                           Buka Panel Admin
                         </span>
                       </Link>
@@ -381,14 +482,34 @@ export function TopNav({ user, dbOk, dbName, kurs, altCount, critCount }: TopNav
           className="lg:hidden p-md hairline-t stack-xs"
           style={{ background: 'var(--color-paper-2)' }}
         >
-          <div className="pane-subtle p-sm mb-1 flex items-center justify-between gap-2 text-xs">
-            <span className={`tag ${dbOk ? 'tag--emerald' : ''}`}>
-              <Database className="w-3 h-3" aria-hidden="true" />
-              {dbOk ? `MySQL terhubung (${dbName})` : `MySQL terputus (${dbName})`}
-            </span>
-            <span className="num text-muted">
-              {altCount} ERP, Rp {kurs.toLocaleString('id-ID')}
-            </span>
+          <div className="pane-subtle p-sm mb-1 stack-xs text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className={`tag ${dbOk ? 'tag--emerald' : ''}`}>
+                <Database className="w-3 h-3" aria-hidden="true" />
+                {dbOk ? `MySQL terhubung (${dbName})` : `MySQL terputus (${dbName})`}
+              </span>
+              <span className="num text-muted">
+                {altCount} ERP, Rp {kurs.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div>
+              <label htmlFor="mobile-period-select" className="field-label">
+                Periode evaluasi aktif
+              </label>
+              <select
+                id="mobile-period-select"
+                value={period.id}
+                disabled={switchingPeriod}
+                onChange={(e) => selectPeriod(Number(e.target.value))}
+                className="inp num"
+              >
+                {periods.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} · {p.name} ({periodStatusLabel(p.status)})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {NAV_ITEMS.map((item) => {

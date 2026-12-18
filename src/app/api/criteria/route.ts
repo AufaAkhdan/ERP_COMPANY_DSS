@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
-import { ensureDatabaseReady, getSpkData } from '@/lib/db';
+import { ensureDatabaseReady } from '@/lib/db';
+import { getSelectedSpkContext, resolvePeriodContext } from '@/lib/period';
 import { assertSameOrigin, getClientIp, validateCriterionPayload } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +12,8 @@ export async function GET() {
   const auth = await requireApiSession('spk:read');
   if (!auth.ok) return auth.response;
 
-  const { criteria } = await getSpkData();
-  return NextResponse.json({ criteria });
+  const { criteria, period } = await getSelectedSpkContext();
+  return NextResponse.json({ criteria, period });
 }
 
 export async function POST(request: NextRequest) {
@@ -21,6 +22,14 @@ export async function POST(request: NextRequest) {
   }
   const auth = await requireApiSession('spk:write');
   if (!auth.ok) return auth.response;
+
+  const ctx = await resolvePeriodContext();
+  if (ctx.isReadOnly) {
+    return NextResponse.json(
+      { error: `Periode ${ctx.period.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -38,20 +47,24 @@ export async function POST(request: NextRequest) {
   const pool = await ensureDatabaseReady();
 
   const [maxOrder] = await pool.execute<RowDataPacket[]>(
-    `SELECT COALESCE(MAX(\`sort_order\`), 0) AS max_ord FROM \`criteria\``,
+    `SELECT COALESCE(MAX(\`sort_order\`), 0) AS max_ord FROM \`criteria\` WHERE \`period_id\` = ?`,
+    [ctx.period.id],
   );
   const nextOrder = Number(maxOrder[0]?.max_ord ?? 5) + 1;
 
   let insertId = 0;
   try {
     const [res] = await pool.execute<ResultSetHeader>(
-      `INSERT INTO \`criteria\` (\`code\`, \`name\`, \`type\`, \`weight\`, \`description\`, \`is_core\`, \`sort_order\`) VALUES (?, ?, ?, ?, ?, 0, ?)`,
-      [d.code, d.name, d.type, d.weight, d.description, nextOrder],
+      `INSERT INTO \`criteria\` (\`period_id\`, \`code\`, \`name\`, \`type\`, \`weight\`, \`description\`, \`is_core\`, \`sort_order\`) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+      [ctx.period.id, d.code, d.name, d.type, d.weight, d.description, nextOrder],
     );
     insertId = res.insertId;
   } catch (err: unknown) {
     if (err && typeof err === 'object' && 'code' in err && err.code === 'ER_DUP_ENTRY') {
-      return NextResponse.json({ error: `Kode kriteria ${d.code} sudah terdaftar.` }, { status: 409 });
+      return NextResponse.json(
+        { error: `Kode kriteria ${d.code} sudah terdaftar pada periode ${ctx.period.code}.` },
+        { status: 409 },
+      );
     }
     throw err;
   }
@@ -63,7 +76,7 @@ export async function POST(request: NextRequest) {
     action: 'CRITERIA_CREATE',
     entityType: 'criterion',
     entityId: insertId,
-    summary: `Menambahkan kriteria tambahan ${d.code} (${d.name}, bobot ${d.weight})`,
+    summary: `[${ctx.period.code}] Menambahkan kriteria tambahan ${d.code} (${d.name}, bobot ${d.weight})`,
     ipAddress: getClientIp(request),
   });
 

@@ -9,7 +9,7 @@ import {
 import { logActivity } from '@/lib/audit';
 import { DUMMY_SCRYPT_HASH, verifyPassword } from '@/lib/crypto';
 import { ensureDatabaseReady, getSiteSettings } from '@/lib/db';
-import { canRoleUsePortal } from '@/lib/rbac';
+import { canRoleUsePortal, getRoleLabel, normalizeRoleSlug } from '@/lib/rbac';
 import type { RoleSlug } from '@/lib/types';
 import { assertSameOrigin, getClientIp, parsePortal, sanitizeNextPath } from '@/lib/validators';
 
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
   // Constant-time password verification even if user does not exist
   const hashToCheck = userRow ? String(userRow.password_hash) : DUMMY_SCRYPT_HASH;
   const passwordOk = await verifyPassword(password, hashToCheck);
-  const roleSlug = userRow ? (String(userRow.role_slug) as RoleSlug) : null;
+  const roleSlug: RoleSlug | null = userRow ? normalizeRoleSlug(String(userRow.role_slug)) : null;
   const portalOk = Boolean(roleSlug && canRoleUsePortal(roleSlug, portal));
   const activeOk = Boolean(userRow?.is_active);
 
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
     action: portal === 'admin' ? 'AUTH_ADMIN_LOGIN' : 'AUTH_USER_LOGIN',
     entityType: 'auth',
     entityId: String(userRow.id),
-    summary: `Masuk ke portal ${portal} sebagai ${String(userRow.role_name)}`,
+    summary: `Masuk ke portal ${portal} sebagai ${getRoleLabel(roleSlug!)}`,
     metadata: { portal },
     ipAddress,
   });
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
     user: {
       id: Number(userRow.id),
       role: roleSlug,
-      roleName: String(userRow.role_name),
+      roleName: getRoleLabel(roleSlug!),
       fullName: String(userRow.full_name),
       username: String(userRow.username),
       email: String(userRow.email),

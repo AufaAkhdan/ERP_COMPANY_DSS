@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
-import { ensureDatabaseReady, getSpkData } from '@/lib/db';
+import { ensureDatabaseReady } from '@/lib/db';
+import { getSelectedSpkContext, resolvePeriodContext } from '@/lib/period';
 import { assertSameOrigin, getClientIp, validateAssumptionsPayload } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -10,8 +11,8 @@ export async function GET() {
   const auth = await requireApiSession('spk:read');
   if (!auth.ok) return auth.response;
 
-  const { assumptions } = await getSpkData();
-  return NextResponse.json({ assumptions });
+  const { assumptions, period } = await getSelectedSpkContext();
+  return NextResponse.json({ assumptions, period });
 }
 
 export async function PUT(request: NextRequest) {
@@ -20,6 +21,14 @@ export async function PUT(request: NextRequest) {
   }
   const auth = await requireApiSession('spk:write');
   if (!auth.ok) return auth.response;
+
+  const ctx = await resolvePeriodContext();
+  if (ctx.isReadOnly) {
+    return NextResponse.json(
+      { error: `Periode ${ctx.period.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -36,8 +45,8 @@ export async function PUT(request: NextRequest) {
   const d = validated.data;
   const pool = await ensureDatabaseReady();
   await pool.execute(
-    `INSERT INTO \`assumptions\` (\`id\`, \`users\`, \`kurs\`, \`min_reviews\`, \`sens_target_code\`, \`sens_weight_up\`, \`sens_weight_down\`)
-     VALUES (1, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO \`assumptions\` (\`period_id\`, \`users\`, \`kurs\`, \`min_reviews\`, \`sens_target_code\`, \`sens_weight_up\`, \`sens_weight_down\`)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        \`users\` = VALUES(\`users\`),
        \`kurs\` = VALUES(\`kurs\`),
@@ -45,7 +54,7 @@ export async function PUT(request: NextRequest) {
        \`sens_target_code\` = VALUES(\`sens_target_code\`),
        \`sens_weight_up\` = VALUES(\`sens_weight_up\`),
        \`sens_weight_down\` = VALUES(\`sens_weight_down\`)`,
-    [d.users, d.kurs, d.minReviews, d.sensTargetCode, d.sensWeightUp, d.sensWeightDown],
+    [ctx.period.id, d.users, d.kurs, d.minReviews, d.sensTargetCode, d.sensWeightUp, d.sensWeightDown],
   );
 
   await logActivity({
@@ -54,11 +63,11 @@ export async function PUT(request: NextRequest) {
     actorRole: auth.session.user.role,
     action: 'ASSUMPTION_UPDATE',
     entityType: 'assumptions',
-    entityId: 1,
-    summary: `Memperbarui asumsi global (${d.users} user, kurs Rp ${d.kurs.toLocaleString('id-ID')}, min ${d.minReviews} ulasan)`,
-    metadata: d,
+    entityId: ctx.period.id,
+    summary: `[${ctx.period.code}] Memperbarui asumsi global (${d.users} user, kurs Rp ${d.kurs.toLocaleString('id-ID')}, min ${d.minReviews} ulasan)`,
+    metadata: { periodCode: ctx.period.code, ...d },
     ipAddress: getClientIp(request),
   });
 
-  return NextResponse.json({ ok: true, assumptions: { id: 1, ...d } });
+  return NextResponse.json({ ok: true, assumptions: { id: ctx.period.id, periodId: ctx.period.id, ...d } });
 }

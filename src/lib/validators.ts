@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import type { CriterionType, PortalType } from './types';
+import type { CriterionType, PeriodStatus, PortalType } from './types';
 
 export function sanitizeNextPath(raw: string | null | undefined, fallback = '/'): string {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -238,5 +238,65 @@ export function validateAssumptionsPayload(
   return {
     ok: true,
     data: { users, kurs, minReviews, sensTargetCode, sensWeightUp, sensWeightDown },
+  };
+}
+
+export interface ValidatedPeriodInput {
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: PeriodStatus;
+  notes: string;
+  seedSource: 'clone' | 'default';
+}
+
+function isIsoDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const d = new Date(`${raw}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(raw);
+}
+
+export function validatePeriodPayload(
+  body: Record<string, unknown>,
+): { ok: true; data: ValidatedPeriodInput } | { ok: false; error: string } {
+  const code = String(body.code ?? '').trim().toUpperCase();
+  const name = String(body.name ?? '').trim();
+  const startDate = String(body.startDate ?? '').trim();
+  const endDate = String(body.endDate ?? '').trim();
+  const rawStatus = String(body.status ?? 'draft').trim();
+  const notes = String(body.notes ?? '').trim().slice(0, 600);
+  const seedSource = body.seedSource === 'default' ? 'default' : 'clone';
+
+  if (!/^[A-Z0-9_-]{3,24}$/.test(code)) {
+    return {
+      ok: false,
+      error: 'Kode periode harus 3 hingga 24 karakter huruf, angka, tanda hubung, atau garis bawah (contoh: 2027-Q1).',
+    };
+  }
+  if (name.length < 3 || name.length > 160) {
+    return { ok: false, error: 'Nama periode wajib diisi (3 hingga 160 karakter).' };
+  }
+  if (!isIsoDate(startDate) || !isIsoDate(endDate)) {
+    return { ok: false, error: 'Tanggal mulai dan tanggal selesai harus berformat YYYY-MM-DD yang valid.' };
+  }
+  if (endDate < startDate) {
+    return { ok: false, error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' };
+  }
+  if (rawStatus !== 'active' && rawStatus !== 'draft' && rawStatus !== 'closed') {
+    return { ok: false, error: 'Status periode tidak valid.' };
+  }
+
+  return {
+    ok: true,
+    data: {
+      code,
+      name,
+      startDate,
+      endDate,
+      status: rawStatus,
+      notes,
+      seedSource,
+    },
   };
 }

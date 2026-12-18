@@ -1,21 +1,20 @@
 import Link from 'next/link';
 import type { RowDataPacket } from 'mysql2/promise';
-import { ArrowRight, Database, ShieldAlert, Trophy, Users } from 'lucide-react';
+import { ArrowRight, CalendarRange, Database, ShieldAlert, Trophy, Users } from 'lucide-react';
 import { requirePageSession } from '@/lib/auth';
-import { ensureDatabaseReady, getSpkData } from '@/lib/db';
-import { hasPermission } from '@/lib/rbac';
+import { ensureDatabaseReady } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { computeSmart, formatIdInt, formatIdNumber } from '@/lib/smart-engine';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminOverviewPage() {
-  const session = await requirePageSession({
+  await requirePageSession({
     permission: 'admin:access',
     loginPath: '/admin/login',
   });
 
   const pool = await ensureDatabaseReady();
-  const canReadAll = hasPermission(session.user.role, 'logs:read_all');
 
   const [[roleCounts], [failRows], [logRows], spk] = await Promise.all([
     pool.execute<RowDataPacket[]>(
@@ -24,30 +23,31 @@ export default async function AdminOverviewPage() {
     pool.execute<RowDataPacket[]>(
       `SELECT COUNT(*) AS cnt FROM \`login_attempts\` WHERE \`is_success\` = 0 AND \`attempted_at\` >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`,
     ),
-    canReadAll
-      ? pool.execute<RowDataPacket[]>(
-          `SELECT \`id\`, \`actor_name\`, \`actor_role\`, \`action\`, \`summary\`, \`created_at\` FROM \`activity_logs\` ORDER BY \`created_at\` DESC, \`id\` DESC LIMIT 10`,
-        )
-      : pool.execute<RowDataPacket[]>(
-          `SELECT \`id\`, \`actor_name\`, \`actor_role\`, \`action\`, \`summary\`, \`created_at\` FROM \`activity_logs\` WHERE \`entity_type\` IN ('alternative','criterion','assumptions','export','dataset') OR \`user_id\` = ? ORDER BY \`created_at\` DESC, \`id\` DESC LIMIT 10`,
-          [session.user.id],
-        ),
-    getSpkData(),
+    pool.execute<RowDataPacket[]>(
+      `SELECT \`id\`, \`actor_name\`, \`actor_role\`, \`action\`, \`summary\`, \`created_at\` FROM \`activity_logs\` ORDER BY \`created_at\` DESC, \`id\` DESC LIMIT 10`,
+    ),
+    getSelectedSpkContext(),
   ]);
 
   const byRole = Object.fromEntries(roleCounts.map((r) => [String(r.slug), Number(r.cnt)]));
-  const totalUsers = (byRole.super_admin ?? 0) + (byRole.admin ?? 0) + (byRole.user ?? 0);
+  const totalUsers = (byRole.admin ?? 0) + (byRole.user ?? 0);
   const failedCount = Number(failRows[0]?.cnt ?? 0);
   const smart = computeSmart(spk.alternatives, spk.criteria, spk.assumptions);
   const top = smart.sorted[0];
 
   return (
     <div className="stack-lg">
-      <div className="stack-xs">
-        <h1>Ringkasan Panel Admin</h1>
-        <p className="text-sm text-muted">
-          Tata kelola sistem dan keamanan: pantau distribusi akun pengguna, status dataset MySQL XAMPP, percobaan login gagal 24 jam terakhir, serta log aktivitas terbaru.
-        </p>
+      <div className="page-header">
+        <div className="stack-xs">
+          <h1>Ringkasan Panel Admin</h1>
+          <p className="text-sm text-muted">
+            Tata kelola sistem dan keamanan: pantau distribusi akun Admin & User, periode evaluasi aktif, status dataset MySQL XAMPP, serta log aktivitas terbaru.
+          </p>
+        </div>
+        <Link href="/admin/periode" className="btn btn--quiet btn--sm">
+          <CalendarRange className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+          <span>Kelola Periode ({spk.periods.length})</span>
+        </Link>
       </div>
 
       <section className="tally-strip" aria-label="Statistik panel admin">
@@ -58,19 +58,21 @@ export default async function AdminOverviewPage() {
           </div>
           <strong className="tally-val num">{totalUsers} Akun</strong>
           <span className="tally-sub num">
-            {byRole.super_admin ?? 0} SA, {byRole.admin ?? 0} Admin, {byRole.user ?? 0} User
+            {byRole.admin ?? 0} Admin, {byRole.user ?? 0} User
           </span>
         </div>
 
         <div className="tally-cell">
           <div className="tally-head">
-            <span className="tally-label">Dataset SPK aktif</span>
+            <span className="tally-label">Periode & dataset SPK</span>
             <Database className="w-4 h-4 text-accent" aria-hidden="true" />
           </div>
           <strong className="tally-val num">
-            {spk.alternatives.length} ERP / {spk.criteria.length} Kriteria
+            {spk.period.code} ({spk.alternatives.length} ERP)
           </strong>
-          <span className="tally-sub num">Kurs Rp {formatIdInt(spk.assumptions.kurs)}</span>
+          <span className="tally-sub num">
+            {spk.criteria.length} Kriteria · Kurs Rp {formatIdInt(spk.assumptions.kurs)}
+          </span>
         </div>
 
         <div className="tally-cell">
@@ -102,7 +104,7 @@ export default async function AdminOverviewPage() {
           <div>
             <h2>10 Aktivitas Sistem Terbaru</h2>
             <p className="text-xs text-muted mt-0.5">
-              Jejak audit perubahan data dan autentikasi pengguna secara kronologis.
+              Jejak audit perubahan data, periode, dan autentikasi pengguna secara kronologis.
             </p>
           </div>
           <Link href="/admin/aktivitas" className="btn btn--quiet btn--sm">

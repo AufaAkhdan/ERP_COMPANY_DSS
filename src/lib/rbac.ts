@@ -1,7 +1,7 @@
 import type { Permission, PortalType, RoleSlug } from './types';
 
 export const ROLE_PERMISSIONS: Record<RoleSlug, ReadonlySet<Permission>> = {
-  super_admin: new Set<Permission>([
+  admin: new Set<Permission>([
     'spk:read',
     'spk:write',
     'criteria:delete',
@@ -9,49 +9,40 @@ export const ROLE_PERMISSIONS: Record<RoleSlug, ReadonlySet<Permission>> = {
     'export:run',
     'admin:access',
     'users:manage_all',
-    'users:manage_basic',
     'settings:write',
     'logs:read_all',
-    'logs:read_spk',
-  ]),
-  admin: new Set<Permission>([
-    'spk:read',
-    'spk:write',
-    'export:run',
-    'admin:access',
-    'users:manage_basic',
-    'logs:read_spk',
+    'periods:manage',
   ]),
   user: new Set<Permission>(['spk:read', 'export:run']),
 };
 
+export function normalizeRoleSlug(raw: string): RoleSlug {
+  if (raw === 'admin' || raw === 'super_admin') return 'admin';
+  return 'user';
+}
+
 export function hasPermission(role: RoleSlug, permission: Permission): boolean {
-  return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
+  return ROLE_PERMISSIONS[normalizeRoleSlug(role)]?.has(permission) ?? false;
 }
 
 export function isManagerRole(role: RoleSlug): boolean {
-  return role === 'super_admin' || role === 'admin';
+  return normalizeRoleSlug(role) === 'admin';
 }
 
 export function canRoleUsePortal(role: RoleSlug, portal: PortalType): boolean {
-  if (portal === 'admin') return role === 'super_admin' || role === 'admin';
-  return role === 'user';
+  const normalized = normalizeRoleSlug(role);
+  if (portal === 'admin') return normalized === 'admin';
+  return normalized === 'user';
 }
 
 export function canManageUserTarget(
   actorRole: RoleSlug,
-  targetRole: RoleSlug,
-  action: 'toggle_active' | 'change_role' | 'reset_password' | 'create',
+  _targetRole: RoleSlug,
+  _action: 'toggle_active' | 'change_role' | 'reset_password' | 'create',
 ): boolean {
-  if (actorRole === 'super_admin') return true;
-  if (actorRole === 'admin') {
-    return action === 'toggle_active' && targetRole === 'user';
-  }
-  return false;
+  return normalizeRoleSlug(actorRole) === 'admin';
 }
 
 export function getRoleLabel(role: RoleSlug): string {
-  if (role === 'super_admin') return 'Super Admin';
-  if (role === 'admin') return 'Admin';
-  return 'User';
+  return normalizeRoleSlug(role) === 'admin' ? 'Admin' : 'User';
 }

@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
   if (!canReadAll) {
     // Admin sees SPK domain logs + own logs only
-    conditions.push(`(\`entity_type\` IN ('alternative','criterion','assumptions','export','dataset') OR \`user_id\` = ?)`);
+    conditions.push(`(\`entity_type\` IN ('alternative','criterion','assumptions','export','dataset','period') OR \`user_id\` = ?)`);
     params.push(auth.session.user.id);
   }
   if (actionFilter) {

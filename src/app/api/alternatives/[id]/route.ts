@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { requireApiSession } from '@/lib/auth';
 import { logActivity } from '@/lib/audit';
-import { ensureDatabaseReady, getSpkData } from '@/lib/db';
+import { ensureDatabaseReady, getPeriodById } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { assertSameOrigin, getClientIp, validateAlternativePayload } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export async function GET(
     return NextResponse.json({ error: 'ID alternatif tidak valid.' }, { status: 400 });
   }
 
-  const { alternatives } = await getSpkData();
+  const { alternatives } = await getSelectedSpkContext();
   const found = alternatives.find((a) => a.id === altId);
   if (!found) {
     return NextResponse.json({ error: 'Alternatif tidak ditemukan.' }, { status: 404 });
@@ -44,6 +45,22 @@ export async function PUT(
     return NextResponse.json({ error: 'ID alternatif tidak valid.' }, { status: 400 });
   }
 
+  const pool = await ensureDatabaseReady();
+  const [ownerRows] = await pool.execute<RowDataPacket[]>(
+    `SELECT \`period_id\` FROM \`alternatives\` WHERE \`id\` = ? LIMIT 1`,
+    [altId],
+  );
+  if (ownerRows.length === 0) {
+    return NextResponse.json({ error: 'Alternatif tidak ditemukan.' }, { status: 404 });
+  }
+  const ownerPeriod = await getPeriodById(Number(ownerRows[0].period_id));
+  if (ownerPeriod?.status === 'closed') {
+    return NextResponse.json(
+      { error: `Periode ${ownerPeriod.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -57,7 +74,6 @@ export async function PUT(
   }
 
   const d = validated.data;
-  const pool = await ensureDatabaseReady();
   const conn = await pool.getConnection();
 
   try {
@@ -105,7 +121,7 @@ export async function PUT(
   } catch (err: unknown) {
     await conn.rollback();
     if (err && typeof err === 'object' && 'code' in err && err.code === 'ER_DUP_ENTRY') {
-      return NextResponse.json({ error: `Kode alternatif ${d.code} sudah digunakan.` }, { status: 409 });
+      return NextResponse.json({ error: `Kode alternatif ${d.code} sudah digunakan pada periode ini.` }, { status: 409 });
     }
     throw err;
   } finally {
@@ -119,8 +135,8 @@ export async function PUT(
     action: 'ALT_UPDATE',
     entityType: 'alternative',
     entityId: altId,
-    summary: `Memperbarui alternatif ${d.code} (${d.name})`,
-    metadata: { code: d.code, name: d.name },
+    summary: `[${ownerPeriod?.code ?? ''}] Memperbarui alternatif ${d.code} (${d.name})`,
+    metadata: { periodCode: ownerPeriod?.code, code: d.code, name: d.name },
     ipAddress: getClientIp(request),
   });
 
@@ -145,11 +161,18 @@ export async function DELETE(
 
   const pool = await ensureDatabaseReady();
   const [existing] = await pool.execute<RowDataPacket[]>(
-    `SELECT \`code\`, \`name\` FROM \`alternatives\` WHERE \`id\` = ? LIMIT 1`,
+    `SELECT \`period_id\`, \`code\`, \`name\` FROM \`alternatives\` WHERE \`id\` = ? LIMIT 1`,
     [altId],
   );
   if (existing.length === 0) {
     return NextResponse.json({ error: 'Alternatif tidak ditemukan.' }, { status: 404 });
+  }
+  const ownerPeriod = await getPeriodById(Number(existing[0].period_id));
+  if (ownerPeriod?.status === 'closed') {
+    return NextResponse.json(
+      { error: `Periode ${ownerPeriod.code} berstatus Selesai (Arsip) dan terkunci dari perubahan.` },
+      { status: 409 },
+    );
   }
 
   await pool.execute(`DELETE FROM \`alternatives\` WHERE \`id\` = ?`, [altId]);
@@ -161,7 +184,7 @@ export async function DELETE(
     action: 'ALT_DELETE',
     entityType: 'alternative',
     entityId: altId,
-    summary: `Menghapus alternatif ${String(existing[0].code)} (${String(existing[0].name)})`,
+    summary: `[${ownerPeriod?.code ?? ''}] Menghapus alternatif ${String(existing[0].code)} (${String(existing[0].name)})`,
     ipAddress: getClientIp(request),
   });
 

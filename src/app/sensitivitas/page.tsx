@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/ui/AppShell';
 import { SensitivityClient } from '@/components/features/SensitivityClient';
 import { requirePageSession } from '@/lib/auth';
-import { getSpkData } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { hasPermission } from '@/lib/rbac';
 import { computeSensitivity, computeSmart } from '@/lib/smart-engine';
 
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function SensitivityPage() {
   const session = await requirePageSession();
-  const { alternatives, criteria, assumptions } = await getSpkData();
+  const { isReadOnly, alternatives, criteria, assumptions } = await getSelectedSpkContext();
   const baseSmart = computeSmart(alternatives, criteria, assumptions);
   const report = computeSensitivity(alternatives, criteria, assumptions);
 
@@ -21,7 +21,7 @@ export default async function SensitivityPage() {
         assumptions={assumptions}
         baseSmart={baseSmart}
         report={report}
-        canWrite={hasPermission(session.user.role, 'spk:write')}
+        canWrite={hasPermission(session.user.role, 'spk:write') && !isReadOnly}
       />
     </AppShell>
   );

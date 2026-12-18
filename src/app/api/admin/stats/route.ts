@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { RowDataPacket } from 'mysql2/promise';
 import { requireApiSession } from '@/lib/auth';
-import { checkDatabaseHealth, ensureDatabaseReady, getSpkData } from '@/lib/db';
+import { checkDatabaseHealth, ensureDatabaseReady } from '@/lib/db';
+import { getSelectedSpkContext } from '@/lib/period';
 import { computeSmart } from '@/lib/smart-engine';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function GET() {
      WHERE \`is_success\` = 0 AND \`attempted_at\` >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`,
   );
 
-  const { alternatives, criteria, assumptions } = await getSpkData();
+  const { period, periods, alternatives, criteria, assumptions } = await getSelectedSpkContext();
   const smart = computeSmart(alternatives, criteria, assumptions);
   const db = await checkDatabaseHealth();
 
@@ -33,11 +34,12 @@ export async function GET() {
 
   return NextResponse.json({
     usersByRole: {
-      super_admin: byRole.super_admin ?? 0,
       admin: byRole.admin ?? 0,
       user: byRole.user ?? 0,
-      total: (byRole.super_admin ?? 0) + (byRole.admin ?? 0) + (byRole.user ?? 0),
+      total: (byRole.admin ?? 0) + (byRole.user ?? 0),
     },
+    period,
+    periodsCount: periods.length,
     alternativesCount: alternatives.length,
     criteriaCount: criteria.length,
     failedLogins24h: Number(failRows[0]?.cnt ?? 0),

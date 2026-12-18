@@ -22,7 +22,7 @@ function getInitials(name: string): string {
 export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
   const router = useRouter();
   const { notify } = useToast();
-  const isSA = actorRole === 'super_admin';
+  const canManageAll = actorRole === 'admin';
 
   const [roleFilter, setRoleFilter] = useState<'all' | RoleSlug>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -37,7 +37,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
   const [formErr, setFormErr] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Manage target modal (role / force reset password for Super Admin)
+  // Manage target modal (role / force reset password for Admin)
   const [manageTarget, setManageTarget] = useState<AdminUserListItem | null>(null);
   const [nextRole, setNextRole] = useState<RoleSlug>('user');
   const [resetPw, setResetPw] = useState('');
@@ -107,7 +107,10 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
       notify(data.error || 'Gagal mengubah peran.', 'danger');
       return;
     }
-    notify(`Peran ${manageTarget.username} diperbarui menjadi ${nextRole}.`, 'success');
+    notify(
+      `Peran ${manageTarget.username} diperbarui menjadi ${nextRole === 'admin' ? 'Admin' : 'User'}.`,
+      'success',
+    );
     setManageTarget(null);
     router.refresh();
   }
@@ -136,12 +139,10 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
         <div className="stack-xs">
           <h1>Manajemen Pengguna</h1>
           <p className="text-sm text-muted">
-            {isSA
-              ? 'Kontrol akses berbasis peran (RBAC). Super Admin dapat membuat akun, mengubah peran, mereset password, serta mengaktifkan atau menonaktifkan pengguna.'
-              : 'Kontrol akses berbasis peran (RBAC). Admin dapat mengaktifkan atau menonaktifkan akun dengan peran User. Akun pengelola lain terkunci.'}
+            Kontrol akses berbasis 2 peran terpadu (Admin & User). Admin dapat membuat akun, mengubah peran, mereset password, serta mengaktifkan atau menonaktifkan pengguna.
           </p>
         </div>
-        {isSA ? (
+        {canManageAll ? (
           <button type="button" onClick={() => setCreateOpen(true)} className="btn btn--primary">
             <Plus className="w-4 h-4" aria-hidden="true" /> Buat akun
           </button>
@@ -160,7 +161,6 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
             className="inp"
           >
             <option value="all">Semua peran ({users.length})</option>
-            <option value="super_admin">Super Admin</option>
             <option value="admin">Admin</option>
             <option value="user">User</option>
           </select>
@@ -188,15 +188,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
           <article key={u.id} className="pane-slate p-md stack-xs text-xs">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-sm text-ink">{u.fullName}</strong>
-              <span
-                className={`tag ${
-                  u.role === 'super_admin'
-                    ? 'tag--emerald'
-                    : u.role === 'admin'
-                      ? 'tag--blue'
-                      : ''
-                }`}
-              >
+              <span className={`tag ${u.role === 'admin' ? 'tag--emerald' : ''}`}>
                 {u.roleName}
               </span>
             </div>
@@ -208,40 +200,28 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                 {u.isActive ? 'Aktif' : 'Nonaktif'}
               </span>
             </div>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {isSA ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManageTarget(u);
-                      setNextRole(u.role);
-                      setResetPw('');
-                    }}
-                    className="btn btn--quiet btn--touch flex-1"
-                  >
-                    Kelola
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleActive(u)}
-                    className="btn btn--quiet btn--touch flex-1"
-                  >
-                    {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
-                </>
-              ) : u.role === 'user' ? (
+            {canManageAll ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManageTarget(u);
+                    setNextRole(u.role);
+                    setResetPw('');
+                  }}
+                  className="btn btn--quiet btn--touch flex-1"
+                >
+                  Kelola
+                </button>
                 <button
                   type="button"
                   onClick={() => toggleActive(u)}
-                  className="btn btn--quiet btn--touch w-full"
+                  className="btn btn--quiet btn--touch flex-1"
                 >
-                  {u.isActive ? 'Nonaktifkan User' : 'Aktifkan User'}
+                  {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                 </button>
-              ) : (
-                <span className="text-muted">Terkunci untuk peran Admin</span>
-              )}
-            </div>
+              </div>
+            ) : null}
           </article>
         ))}
       </div>
@@ -283,15 +263,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                   </div>
                 </td>
                 <td>
-                  <span
-                    className={`tag ${
-                      u.role === 'super_admin'
-                        ? 'tag--emerald'
-                        : u.role === 'admin'
-                          ? 'tag--blue'
-                          : ''
-                    }`}
-                  >
+                  <span className={`tag ${u.role === 'admin' ? 'tag--emerald' : ''}`}>
                     {u.roleName}
                   </span>
                 </td>
@@ -311,43 +283,31 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                     : 'Belum pernah'}
                 </td>
                 <td className="text-right whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1.5">
-                    {isSA ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setManageTarget(u);
-                            setNextRole(u.role);
-                            setResetPw('');
-                          }}
-                          className="btn btn--quiet btn--sm"
-                        >
-                          <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          Kelola
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleActive(u)}
-                          className={`btn btn--ghost btn--sm ${
-                            u.isActive ? 'text-error' : 'text-accent'
-                          }`}
-                        >
-                          {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
-                      </>
-                    ) : u.role === 'user' ? (
+                  {canManageAll ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManageTarget(u);
+                          setNextRole(u.role);
+                          setResetPw('');
+                        }}
+                        className="btn btn--quiet btn--sm"
+                      >
+                        <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        Kelola
+                      </button>
                       <button
                         type="button"
                         onClick={() => toggleActive(u)}
-                        className="btn btn--quiet btn--sm"
+                        className={`btn btn--ghost btn--sm ${
+                          u.isActive ? 'text-error' : 'text-accent'
+                        }`}
                       >
-                        {u.isActive ? 'Nonaktifkan User' : 'Aktifkan User'}
+                        {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>
-                    ) : (
-                      <span className="tag">Terkunci</span>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
                 </td>
               </tr>
             ))}
@@ -355,7 +315,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
         </table>
       </div>
 
-      {/* Create User Modal (Super Admin) */}
+      {/* Create User Modal */}
       {createOpen ? (
         <div
           className="scrim"
@@ -367,7 +327,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
             <div className="flex items-center justify-between gap-2 hairline-b pb-3">
               <div>
                 <h2 id="create-user-title">Buat Akun Pengguna Baru</h2>
-                <p className="text-xs text-muted mt-0.5">Hak akses Super Admin</p>
+                <p className="text-xs text-muted mt-0.5">Hak akses penuh Admin</p>
               </div>
               <button
                 type="button"
@@ -420,7 +380,6 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
-                  <option value="super_admin">Super Admin</option>
                 </select>
               </div>
             </div>
@@ -471,7 +430,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
         </div>
       ) : null}
 
-      {/* Manage Role & Reset Password Modal (Super Admin) */}
+      {/* Manage Role & Reset Password Modal */}
       {manageTarget ? (
         <div
           className="scrim"
@@ -483,7 +442,7 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
             <div className="flex items-center justify-between gap-2 hairline-b pb-3">
               <div>
                 <h2 id="manage-user-title">Kelola {manageTarget.fullName}</h2>
-                <p className="text-xs text-muted mt-0.5">Pengaturan akun dan peran</p>
+                <p className="text-xs text-muted mt-0.5">Pengaturan akun dan peran (min. 1 Admin aktif tersisa)</p>
               </div>
               <button
                 type="button"
@@ -508,7 +467,6 @@ export function AdminUsersClient({ users, actorRole }: AdminUsersClientProps) {
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
-                  <option value="super_admin">Super Admin</option>
                 </select>
                 <button type="button" onClick={saveRoleChange} className="btn btn--primary">
                   Simpan peran
